@@ -906,3 +906,45 @@ body.view-screen .stage:has(> .scene--lore)::after, body.view-screen .stage:has(
   .dex--all .dex__portrait { height: 22vh; }
   .dex__name { font-size: 2.3em; }
 }
+
+/* 도감 초상: 카드 안에서 세로 가운데 정렬 + 아래 컷 부드럽게 */
+.dex--focus .dex__card { align-items: center; padding-top: 1.4em; padding-bottom: 1.4em; }
+.dex--focus .dex__portrait { align-self: center; margin-left: 1.4em; border-radius: 22px;
+  -webkit-mask-image: linear-gradient(180deg, #000 82%, transparent); mask-image: linear-gradient(180deg, #000 82%, transparent); }
+.dex--focus .dex__portrait.has-image img { top: 0; }
+/* 시안 A: 포토카드 */
+.dex--all { gap: 1.1em; align-items: stretch; }
+.dex--all .dex__card { padding: 0; gap: 0; border-radius: 26px; background: #fff; align-items: stretch; text-align: left;
+  box-shadow: 0 0 0 3px #fff, 0 0 0 5px color-mix(in srgb, var(--char) 45%, #fff), 0 14px 26px rgba(120, 60, 110, .16); }
+.dex--all .dex__portrait { width: 100%; height: 36vh; border-radius: 0; background:
+  radial-gradient(circle at 50% 30%, #fff 0 18%, transparent 60%), linear-gradient(180deg, color-mix(in srgb, var(--char) 30%, #fff), color-mix(in srgb, var(--char) 60%, #fff)); }
+.dex--all .dex__portrait::after { content: ""; position: absolute; inset: auto 0 0 0; height: 30%; background: linear-gradient(180deg, transparent, color-mix(in srgb, var(--char) 55%, #fff)); }
+.dex--all .dex__portrait.has-image img { height: 215%; top: 4%; }
+.dex--all .dex__body { position: relative; flex: 1; display: flex; flex-direction: column; padding: 0 1em 1.1em; }
+.dex--all .dex__tag { position: absolute; top: -1.05em; left: .9em; margin: 0; box-shadow: 0 0 0 3px #fff; }
+.dex--all .dex__name { margin: .9em 0 .5em; font-size: 1.55em; line-height: 1.15; }
+.dex--all .dex__name strong { display: block; -webkit-text-stroke: 0; filter: none; }
+.dex--all .dex__name small { margin-top: .35em; font-size: .46em; }
+.dex--all .dex__line--small { flex: 1; margin: 0; padding: .55em 0 0 !important; background: none; box-shadow: none; border-top: 2px dashed color-mix(in srgb, var(--char) 30%, #fff); border-radius: 0;
+  font-size: .95em !important; line-height: 1.45; color: var(--ink); text-wrap: balance; word-break: keep-all; }
+
+/* 줄바꿈: 한글은 어절 단위, 긴 괄호 표기(0.1mg/L 등)는 통째로 다음 줄로 */
+body { overflow-wrap: break-word; }
+.dialogue__text, .vn__text, .dex__line, .lore__text, .epilogue__p, .route-card p, .reason, .basis { overflow-wrap: break-word; word-break: keep-all; }
+.dex__line, .lore__title, .stagecard__title, .scene__title, .patch__text { text-wrap: balance; }
+.dialogue__text, .vn__text { text-wrap: pretty; }
+
+/* 게이지 눈금 숫자가 테두리와 겹치지 않게 */
+.gauge__ticks { margin-top: 12px; }
+.scene--map .gauge__ticks { margin-top: 10px; }
+
+/* 히든 팩트 출처: 대사창 테두리 위로 띄우고 반투명 바탕 */
+body.view-screen .scene--hidden > .source, body.view-host .scene--hidden > .source {
+  bottom: calc(2.4vh + 25vh + 2.2em); padding: .35em .9em; color: #f3cfe0; background: rgba(40, 18, 40, .55); border-radius: 10px; line-height: 1.5; }
+/* 열린 엔딩 칸: 흰 글씨가 연한 바탕에 묻히지 않게 */
+.gauge__seg.is-open { color: var(--pink-d); text-shadow: none; background: rgba(255, 255, 255, .6); box-shadow: inset 0 0 0 3px var(--pink); border-radius: 999px; font-size: 1.2em; }
+/* 히든 팩트 출처: 로그 바로 아래 작은 캡션 (대사창과 겹치지 않음) */
+body.view-screen .scene--hidden > .source, body.view-host .scene--hidden > .source {
+  position: static; align-self: center; width: fit-content; max-width: min(76em, 86vw); margin: .7em auto 0; padding: .3em 1em; text-align: center;
+  font-size: .62em; color: #f3cfe0; background: rgba(40, 18, 40, .55); border-radius: 999px; }
+.hidden-log__src { grid-column: 1 / -1; margin-top: .3em; padding-top: .55em; border-top: 1px dashed rgba(255, 156, 195, .35); font-size: .62em; line-height: 1.5; color: #d9a5bd; text-align: right; }
