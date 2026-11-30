@@ -942,7 +942,7 @@
   }
   /* 대화창. step 번째 줄까지 보여 줌. 지나간 줄은 is-past (디자인에서 숨겨도 됨) */
   /* 근거 표시: 화면 구석에 작게. 팀 문서 탭 번호와 원문 쪽수 */
-  function sourceLine(src) { return plain(src) ? h('p', { class: 'source' }, '근거: ', T(src)) : null; }
+  function sourceLine(src) { return plain(src) ? h('p', { class: 'source' }, '출처 · ', T(src)) : null; }
   /* 자료 그림. bars = 막대, people = 사람 수 */
   function figureBox(fig) {
     const box = h('figure', { class: 'figure figure--' + fig.type });
@@ -1527,9 +1527,8 @@
           const at = ln.n != null ? ln.n : c.step;
           const on = !hf.logAt || (hf.logAt[i] || 0) <= at;              // logAt[i] = 몇 번째 대사부터 그 줄을 보일지
           return on ? [h('dt', null, T(r[0])), h('dd', null, T(r[1]))] : null;
-        })) : null,
-        lines.length ? vnBox(lines, c.step, cs.id) : null,
-        sourceLine(hf.source));
+        }).concat(plain(hf.source) ? [h('div', { class: 'hidden-log__src' }, '출처 · ', T(hf.source))] : [])) : sourceLine(hf.source),
+        lines.length ? vnBox(lines, c.step, cs.id) : null);
     },
     /* 다음 사례로 넘어가는 말 */
     outro: function (c) {
