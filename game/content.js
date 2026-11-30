@@ -55,7 +55,8 @@ const CONTENT = {
   subtitle: '~어느 날 갯벌과 숲에서 두 지식이 내게 말을 걸어왔다~',
   team: 'TEAM C',
   /* 표지 그림(입장 화면 왼쪽). 세로 2:3. 비우면 장식 자리만 나옴 */
-  cover: '',
+  cover: 'img/cover/cover.jpg',          /* 로비 표지 (제목 있는 버전) */
+  coverPlain: 'img/cover/cover-plain.jpg', /* 크레딧·THE END 배경 (제목 없는 버전) */
 
   /* 0. TITLE & OPENING (7-2): 로고 '미·연·시' → '미래 연대 시뮬레이션', 프롤로그 질문 */
   logo: [['미', '래'], ['연', '대'], ['시', '뮬레이션']],

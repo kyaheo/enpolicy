@@ -948,3 +948,27 @@ body.view-screen .scene--hidden > .source, body.view-host .scene--hidden > .sour
   position: static; align-self: center; width: fit-content; max-width: min(76em, 86vw); margin: .7em auto 0; padding: .3em 1em; text-align: center;
   font-size: .62em; color: #f3cfe0; background: rgba(40, 18, 40, .55); border-radius: 999px; }
 .hidden-log__src { grid-column: 1 / -1; margin-top: .3em; padding-top: .55em; border-top: 1px dashed rgba(255, 156, 195, .35); font-size: .62em; line-height: 1.5; color: #d9a5bd; text-align: right; }
+
+/* 표지 (제목 없는 버전): 크레딧·THE END 전체 배경 */
+.scene--the-end.has-cover::before, .scene--credits.has-cover::before {
+  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background: linear-gradient(180deg, rgba(60, 30, 70, .15), rgba(60, 30, 70, .45)), var(--cover-plain) center 24% / cover no-repeat; }
+.stage:has(> .scene--the-end.has-cover)::before { display: none; }
+/* 크레딧: 표지를 왼쪽 포스터 카드로 (창 안에서는 고정 배경이 잘려서) */
+.scene--credits.has-cover { display: grid; grid-template-columns: auto 1fr; column-gap: 3em; align-items: center; align-content: center; }
+.scene--credits.has-cover::before { position: static; z-index: auto; grid-column: 1; grid-row: 1 / span 20; align-self: center; width: calc(58vh * 2 / 3); height: 58vh;
+  background: var(--cover-plain) center / cover no-repeat; border-radius: 22px; box-shadow: 0 0 0 4px #fff, 0 0 0 7px var(--pink-2), 0 16px 30px rgba(120, 60, 110, .25); transform: rotate(-2deg); }
+.scene--credits.has-cover > * { grid-column: 2; }
+/* 도감 이름: Dongle(150% 확대) 받침이 아래 줄과 겹치지 않게 */
+.dex__name { line-height: 1; }
+.dex__name strong { display: block; line-height: 1.5; padding-bottom: .05em; }
+.dex__name small { margin-top: .5em; line-height: 1.4; }
+.dex--all .dex__name strong { line-height: 1.45; }
+.dex--all .dex__name small { margin-top: .4em; }
+/* 진영 태그 + MBTI 칩 */
+.dex__tags { display: flex; flex-wrap: wrap; align-items: center; gap: .4em; margin: 0 0 .3em; }
+.dex__tags .dex__tag { margin: 0; }
+.dex__mbti { display: inline-block; padding: .1em .8em; font-family: var(--title); font-weight: 700; font-size: 1.05em; letter-spacing: .06em; color: var(--char); background: #fff; border-radius: 999px; box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--char) 45%, #fff); }
+.dex--all .dex__tags { position: absolute; top: -1.05em; left: .9em; margin: 0; }
+.dex--all .dex__tags .dex__tag { position: static; }
+.dex__facts dd { text-wrap: pretty; word-break: keep-all; }
