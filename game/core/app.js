@@ -1461,7 +1461,7 @@
     credits: function (c) {
       const cr = CONTENT.credits || {};
       if (c.step >= 2) {
-        return h('section', { class: 'scene scene--the-end' },
+        return h('section', { class: 'scene scene--the-end' + (plain(CONTENT.coverPlain) ? ' has-cover' : ''), style: plain(CONTENT.coverPlain) ? '--cover-plain:url("' + plain(CONTENT.coverPlain) + '")' : null },
           h('p', { class: 'the-end__title' }, 'THE END'),
           h('p', { class: 'the-end__game' }, CONTENT.title, ' ', h('small', null, CONTENT.titleSub)),
           h('p', { class: 'the-end__credit' }, CONTENT.team));
@@ -1471,7 +1471,7 @@
           h('header', { class: 'scene__head' }, h('p', { class: 'scene__case' }, 'PATCH NOTES'), h('h2', { class: 'scene__title' }, T((cr.patch || {}).title || 'Q&A'))),
           h('p', { class: 'patch__text' }, T((cr.patch || {}).text)));
       }
-      return h('section', { class: 'scene scene--credits' },
+      return h('section', { class: 'scene scene--credits' + (plain(CONTENT.coverPlain) ? ' has-cover' : ''), style: plain(CONTENT.coverPlain) ? '--cover-plain:url("' + plain(CONTENT.coverPlain) + '")' : null },
         h('h2', { class: 'scene__title credits__title' }, 'ENDING CREDITS'),
         h('p', { class: 'credits__game' }, CONTENT.title, ' ', h('small', null, CONTENT.titleSub)),
         h('dl', { class: 'credits' }, (cr.roles || []).map(function (r) { return [h('dt', null, T(r[0])), h('dd', null, T(r[1]))]; })),
@@ -1823,7 +1823,7 @@
     conclusion: function (c) {
       const n = CONTENT.conclusion.paragraphs.length;
       if (c.step >= n) {
-        return h('section', { class: 'scene scene--the-end' },
+        return h('section', { class: 'scene scene--the-end' + (plain(CONTENT.coverPlain) ? ' has-cover' : ''), style: plain(CONTENT.coverPlain) ? '--cover-plain:url("' + plain(CONTENT.coverPlain) + '")' : null },
           h('p', { class: 'the-end__title' }, 'THE END'),
           h('p', { class: 'the-end__game' }, CONTENT.title, ' ', h('small', null, CONTENT.titleSub)),
           h('p', { class: 'the-end__credit' }, CONTENT.team));
@@ -1841,12 +1841,12 @@
         onclick: VIEW === 'host' && !big ? function () { setState({ step: i }); } : null, title: VIEW === 'host' && !big ? '눌러서 이 인물 소개' : null },
       h('span', { class: 'portrait dex__portrait' + (cd.image ? ' has-image' : ''), 'aria-hidden': 'true' }, cd.image ? h('img', { src: cd.image, alt: '' }) : cd.emoji),
       h('div', { class: 'dex__body' },
-        h('p', { class: 'dex__tag' }, T(cd.tag)),
+        h('p', { class: 'dex__tags' }, h('span', { class: 'dex__tag' }, T(cd.tag)), big && cd.mbti ? h('span', { class: 'dex__mbti' }, cd.mbti) : null),
         h('p', { class: 'dex__name' }, h('strong', null, cd.name), ' ', h('small', null, cd.age + '세 · ' + plain(cd.role))),
         big ? [
           h('p', { class: 'dex__line' }, '“', T(cd.line), '”'),
           h('dl', { class: 'dex__facts' },
-            h('dt', null, '성격'), h('dd', null, T(cd.personality), cd.mbti ? ' · ' + cd.mbti : ''),
+            h('dt', null, '성격'), h('dd', null, T(cd.personality)),
             h('dt', null, '말투'), h('dd', null, T(cd.speech)),
             plain(cd.signature) ? [h('dt', null, '시그니처'), h('dd', null, T(cd.signature))] : null),
         ] : h('p', { class: 'dex__line dex__line--small' }, '“', T(cd.line), '”')));
