@@ -661,7 +661,7 @@ const CONTENT = {
       ['새만금·대만 사례 조사', 'TEAM C'],
       ['게임 틀(코딩)·디자인', 'TEAM C'],
     ],
-    patch: { title: 'NEXT PATCH : 결론 업데이트 예정', text: '' },
+    patch: { title: '발표에서 이어서', text: '' },
   },
 
 };
