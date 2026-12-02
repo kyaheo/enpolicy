@@ -1008,10 +1008,37 @@
   }
   /* 인물 그림 자리. 지금은 이모지가 들어가 있고, 그림이 생기면 style.css 에서
      [data-char="haesol"][data-mood] 같은 고리로 배경 그림을 넣으면 됨 (mood = 대사에 붙은 표정 글) */
-  function portrait(ch, cls, mood) {
+  /* (v4) 표정: 지문 글 → smile·firm·sad·surprise (content.js 의 expressions). 없으면 null(기본 그림) */
+  function exprOf(ln) {
+    if (!ln) return null;
+    if (ln.expr) return ln.expr;
+    const mood = plain(ln.mood), ex = CONTENT.expressions || {};
+    if (mood) {
+      const hit = Object.keys(ex).filter(function (k) { return (ex[k] || []).some(function (w) { return mood.indexOf(w) >= 0; }); })[0];
+      if (hit) return hit;
+    }
+    if (ln.chips) {                                               // 결과 반응 대사: 지문이 없으면 그 사람의 호감도 변화로
+      const mine = ln.chips.filter(function (c) { return c.id === ln.who; })[0];
+      if (mine) return mine.v > 0 ? 'smile' : mine.v <= -2 ? 'firm' : mine.v < 0 ? 'sad' : null;
+    }
+    return null;
+  }
+  function exprSrc(img, expr) { return expr ? img.replace(/(\.[a-z]+)$/i, '_' + expr + '$1') : img; }
+  function portrait(ch, cls, mood, expr) {
     const img = plain(ch.image);                                 // content.js 의 인물에 image: 'img/파일.png' 를 적으면 이모지 대신 그 그림
-    return h('span', { class: 'portrait ' + (cls || '') + (img ? ' has-image' : ''), 'data-char': ch.id, 'data-mood': mood || null, 'aria-hidden': 'true' },
-      img ? h('img', { src: img, alt: '' }) : ch.emoji);
+    return h('span', { class: 'portrait ' + (cls || '') + (img ? ' has-image' : ''), 'data-char': ch.id, 'data-mood': mood || null, 'data-expr': expr || null, 'aria-hidden': 'true' },
+      img ? h('img', { src: exprSrc(img, expr), alt: '',
+        onerror: expr ? function () { this.onerror = null; this.src = img; } : null }) : ch.emoji);   // 표정 그림이 없으면 기본 그림
+  }
+  /* 표정 그림 미리 받아 두기(바뀔 때 깜빡이지 않게). 발표 화면·발표자 화면에서만 */
+  function preloadExpressions() {
+    if (VIEW === 'play') return;
+    const imgs = {};
+    CONTENT.characters.forEach(function (ch) { if (plain(ch.image)) imgs[plain(ch.image)] = 1; });
+    CONTENT.cases.forEach(function (cs) { if (plain(cs.fieldImage)) imgs[plain(cs.fieldImage)] = 1; });
+    Object.keys(imgs).forEach(function (src) {
+      Object.keys(CONTENT.expressions || {}).forEach(function (e) { const im = new Image(); im.src = exprSrc(src, e); });
+    });
   }
   /* 대사가 나올 때 네 인물을 세워 두고, 지금 말하는 인물만 크게. 시스템 알림 줄에서는 아무도 커지지 않음 */
   function speakerRow(lines, step, caseId, key) {
@@ -1019,7 +1046,7 @@
     return h('ul', { class: 'speakers', 'data-speaker': CHAR[ln.who] ? ln.who : '' }, CONTENT.characters.map(function (ch) {
       const on = ln.who === ch.id, w = who(ch.id, caseId, key);
       return h('li', { class: 'speakers__char' + (on ? ' is-speaking' : ''), 'data-char': ch.id },
-        portrait(w, 'speakers__portrait', on ? plain(ln.mood) || null : null),
+        portrait(w, 'speakers__portrait', on ? plain(ln.mood) || null : null, on ? exprOf(ln) : null),
         h('span', { class: 'speakers__name' }, whoName(w)),
         on && plain(ln.mood) ? h('span', { class: 'speakers__mood' }, T(ln.mood)) : null);
     }));
@@ -2681,7 +2708,17 @@
     ctl.note = h('p', { class: 'controls__note', hidden: true });     // 발표자 메모·대본(발표 화면에는 안 나옴)
     // (v3) 용어 설명 켜고 끄기: 끈 용어는 발표 화면·휴대폰에서 밑줄 없이 글자로만 나옴. 시간 체크 때 조절
     ctl.termBoxes = {};
-    const termList = Object.keys(GLOSSARY).map(function (id) {
+    // 목록에는 장면 글에 [[용어]]로 실제 연결된 것만 (설명 카드만 있고 안 쓰이는 용어는 뺌)
+    const used = (function () {                                   // 글 하나하나에서 [[용어]]를 찾음
+      const out = {}, re = /\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g;
+      (function walk(x, depth) {
+        if (depth > 12 || x == null) return;
+        if (typeof x === 'string') { let m; re.lastIndex = 0; while ((m = re.exec(x))) out[m[2] || m[1]] = true; return; }
+        if (typeof x === 'object') Object.keys(x).forEach(function (k) { if (!(depth === 0 && k === 'glossary')) walk(x[k], depth + 1); });
+      })(CONTENT, 0);
+      return out;
+    })();
+    const termList = Object.keys(GLOSSARY).filter(function (id) { return used[id]; }).map(function (id) {
       const box = h('input', { type: 'checkbox', checked: !termOff(id),
         onchange: function () { const p = {}; p['termsOff/' + id] = box.checked ? null : true; setState(p); } });
       ctl.termBoxes[id] = box;
@@ -2729,7 +2766,19 @@
     if (!plain(n) && CONTENT.notes) n = CONTENT.notes[t];
     return plain(n) ? n : null;
   }
-  /* (v3) 발표자 대본: 지금 발표 화면에 나와 있는 대사 한 줄과 다음 줄 */
+  /* (v3) 발표자 대본: 대사 장면이면 '지금 말하는 사람 → 다음 사람', 아니면 content.js 의 cues(진행 멘트) */
+  function cueOf(c) {
+    const t = c.sc.type, cues = CONTENT.cues || {};
+    let x = t === 'unlock' ? (SINGLE && c.step >= unlockAt(c.sc.caseId) ? cues.unlockOpen : null) : cues[t];
+    if (Array.isArray(x)) x = x[c.step];
+    if (t === 'situation' && c.step >= 1) x = null;
+    if (!plain(x)) return null;
+    let str = plain(x);
+    if (c.sc.key) { const sg = STAGE[c.sc.key]; str = str.replace(/\{n\}/g, sg.i + 1).replace(/\{제목\}/g, plain(sg.st.title)); }
+    if (/\{선택\}/.test(str)) { const tc = c.sc.key ? topChoice(c.sc.key) : null; str = str.replace(/\{선택\}/g, tc ? plain(tc.ch.tag) : '(아직 투표 없음)'); }
+    if (/\{엔딩\}/.test(str)) { const r = endingRouteFor(c.sc.caseId); str = str.replace(/\{엔딩\}/g, r ? routeTitle(CASE[c.sc.caseId], r) : '(아직 투표 없음)'); }
+    return str;
+  }
   function scriptLines(c) {
     const t = c.sc.type, cs = c.sc.caseId ? CASE[c.sc.caseId] : null;
     let lines = null, i = c.step;
@@ -2740,15 +2789,15 @@
     else if (t === 'resultS' && (c.step === 1 || c.step === 2)) { lines = reactLinesS(c.sc.key); i = c.step - 1; }
     else if (t === 'unlock' && SINGLE && c.step < unlockAt(c.sc.caseId)) lines = cs.mapLines;
     else if (t === 'cutscene') { const r = endingRouteFor(c.sc.caseId); lines = r ? cs.routes[r].cutscene : null; }
-    if (!lines || !lines[i]) return null;
-    const line = function (ln) {
-      if (!ln) return null;
-      const w = who(ln.who, c.sc.caseId, c.sc.key);
-      return [h('b', null, w ? plain(w.name) : '알림'), plain(ln.mood) ? h('em', null, ' (' + plain(ln.mood) + ')') : null, ' ', plain(ln.text)];
-    };
-    const next = lines[i + 1];
-    return [h('span', { class: 'controls__script-now' }, line(lines[i])),
-      next ? h('span', { class: 'controls__script-next' }, '다음 → ', line(next)) : null];
+    if (lines && lines[i]) {
+      const name = function (ln) { const w = ln && who(ln.who, c.sc.caseId, c.sc.key); return w ? plain(w.name) : '알림'; };
+      const next = lines[i + 1];
+      const same = next && next.who === lines[i].who;            // 긴 대사가 화면 두 칸으로 나뉜 경우
+      return h('span', { class: 'controls__script-now' }, '🎙 ', h('b', null, name(lines[i])), ' → ',
+        next ? (same ? '같은 사람 이어서' : ['다음 ', h('b', null, name(next))]) : (c.step < c.steps - 1 ? '다음 화면' : '다음 장면'));
+    }
+    const cue = cueOf(c);
+    return cue ? h('span', { class: 'controls__script-now' }, '🗣 ', cue) : null;
   }
   function updateControls() {
     if (!ctl) return;
@@ -2898,6 +2947,7 @@
     document.body.className = 'view-' + VIEW + (DEMO ? ' is-demo' : '');
     if (pushUrl) { try { history.replaceState(null, '', viewUrl(view)); } catch (e) { /* 미리보기 창에서는 주소를 못 바꿈 */ } }
     buildChrome();
+    preloadExpressions();
     if (S.sync) subscribe();
     requestRender();
   }
