@@ -1111,3 +1111,5 @@ body.view-play .ballot__choice .choice__line { display: block; margin-top: .2em;
 @media (max-width: 1000px) { .ov-steps { grid-template-columns: 1fr; gap: .9em; } }
 /* 시점 배지: 글씨와 상자 높이 맞춤 (Dongle 대신 본문 글꼴, 가운데 정렬) */
 .ov-task__now { display: inline-flex; align-items: center; gap: .2em; height: 1.7em; padding: 0 .8em; font-family: var(--round); font-weight: 700; font-size: .8em; line-height: 1; vertical-align: .1em; }
+/* 용어 풀이 카드: 카드 크기는 그대로, 본문 글씨만 작게 */
+.info__lines { font-size: 1.05em; line-height: 1.6; }
