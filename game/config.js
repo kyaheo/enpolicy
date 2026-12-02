@@ -45,6 +45,12 @@ const CONFIG = {
   shuffleChoices: false,
   showChoiceScore: true,
 
+  /* 자원(v3): 챕터(사례)마다 참가자에게 주는 ⏳ 시간 · 🪙 예산. Stage 1·2가 함께 씀.
+     선택지마다 쓰는 양은 content.js 의 각 선택지 cost: { time, coin }.
+     기본값(⏳5·🪙5)이면 절충안 두 번(⏳3+3)은 시간이, 전면 전환 두 번(🪙3+3)은 예산이 모자라 막힘.
+     전면 전환 두 번을 허용하려면 coin 을 6 으로. 자원 규칙을 아예 끄려면 budget: null */
+  budget: { time: 5, coin: 5 },
+
   showPolicyOnVote: true,  /* 투표할 때 대사 아래에 원래 선택지 문구(배제·검증·수용 등)를 같이 보여 줌. 대사만 보이려면 false */
   typeSpeed: 35,            /* 대사가 한 글자 나오는 데 걸리는 시간(ms). 0 이면 타자 효과 없이 한 번에 */
   reasonMax: 100,          /* 한 줄 이유 최대 글자 수 (늘리려면 core/firebase-rules.json 의 100 도 같이 바꿔야 함) */
@@ -53,6 +59,7 @@ const CONFIG = {
   reasonAnonymous: true,   /* 발표 화면·발표자 화면의 이유 창에 이름과 학과를 안 보여 줌. 이름을 같이 보이려면 false
                               (응답 내려받기 CSV 에는 누가 쓴 이유인지 그대로 들어감) */
   reasonZoomName: true,    /* 발표자가 이유를 눌러 크게 띄울 때는 쓴 사람 이름·학과를 같이 보여 줌. 크게 띄울 때도 익명이면 false */
+  showDept: false,         /* (v3) 학과를 화면(발표·발표자·휴대폰 위쪽)에 보일지. 입력은 받고 CSV 에는 남음 */
   reasonsPerPage: 6,       /* 결과 장면의 이유 창에 한 장에 보이는 개수. ↓ 키나 "이유 다음 장" 버튼으로 넘김 */
   reasonsLive: 4,          /* 투표 중 이유 창에 보이는 개수(방금 들어온 것부터) */
   sound: true,             /* 발표 화면 효과음. false 면 효과음과 '소리 켜기' 단추를 아예 안 씀 */

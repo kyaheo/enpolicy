@@ -89,11 +89,12 @@
   function addScene(o) { o.index = SCENES.length; SCENES.push(o); }
   addScene({ id: 'lobby', type: 'lobby', label: SINGLE ? 'TITLE' : '입장' });
   addScene({ id: 'question', type: 'question', label: SINGLE ? '프롤로그' : '핵심 질문' });
-  if (SINGLE) addScene({ id: 'lore', type: 'lore', label: 'LOREBOOK · 세계관 법칙' });
+  if (SINGLE && ((CONTENT.lorebook || {}).rules || []).length) addScene({ id: 'lore', type: 'lore', label: 'LOREBOOK · 세계관 법칙' });   // (v3) rules 를 비우면 이 장면은 빠짐
   addScene({ id: 'cast', type: 'cast', label: SINGLE ? 'LOREBOOK · 캐릭터 도감' : '등장인물' });
   addScene({ id: 'howto', type: 'howto', label: SINGLE ? 'TUTORIAL' : '진행 방식' });
   if (SINGLE) CONTENT.cases.forEach(function (c) {
-    // 브리핑 → Stage마다 대화 → 투표 → 결과·반응 → 히든 팩트 → 루트 맵 → 엔딩 → 다음 사례로 넘어가는 말
+    // (사례 개괄) → 브리핑 → Stage마다 대화 → 투표 → 결과·반응 → 히든 팩트 → 루트 맵 → 엔딩 → 다음 사례로 넘어가는 말
+    if (c.overview) addScene({ id: c.id + '-overview', type: 'overview', caseId: c.id, label: c.short + ' · LOREBOOK 세계관' });
     addScene({ id: c.id + '-intro', type: 'briefing', caseId: c.id, label: c.short + ' · 브리핑' });
     c.stages.forEach(function (st, i) {
       const key = c.id + '_' + st.id;
@@ -198,8 +199,10 @@
     return out;
   }
   let termsInert = false;   // 휴대폰 선택지 글 안에서는 용어를 눌러도 반응하지 않게(선택지를 누르려다 풀이가 뜨지 않도록)
+  /* 발표자가 관리 메뉴에서 끈 용어 (state.termsOff[용어] = true). 끄면 밑줄 없이 그냥 글자로 나옴 */
+  function termOff(id) { const st = S.state || {}; return !!(st.termsOff && st.termsOff[id]); }
   function termNode(label, id) {
-    if (!GLOSSARY[id]) return document.createTextNode(label);
+    if (!GLOSSARY[id] || termOff(id)) return document.createTextNode(label);
     if (VIEW === 'play' && termsInert) return h('span', { class: 'term term--inert' }, label);
     if (VIEW === 'play') return h('button', { type: 'button', class: 'term', 'data-term': id,
       onclick: function (e) { e.preventDefault(); e.stopPropagation(); openTermSheet(id); } }, label);   // 선택지 글 안에서 눌러도 그 선택지가 골라지지 않게
@@ -387,6 +390,7 @@
     if (sc.type === 'hiddenFact') return Math.max(1, ((CASE[sc.caseId].hidden || {}).lines || []).length);
     if (sc.type === 'outro') return Math.max(1, (CASE[sc.caseId].outro || []).length);
     if (sc.type === 'resultS') return RS_REASONS + 1;
+    if (sc.type === 'overview') return 1;
     if (sc.type === 'lore') return Math.max(1, ((CONTENT.lorebook || {}).rules || []).length);
     if (sc.type === 'cast' && SINGLE) return ((CONTENT.lorebook || {}).cards || []).length + 1;   // 카드 한 장씩 → 도감 전체
     if (sc.type === 'howto' && SINGLE) return 2;                // 역할·투표 방식 → 엔딩 게이지
@@ -424,6 +428,36 @@
   function playerCount() { return playerIds().length; }
 
   function validPick(v, n) { return !!v && typeof v.c === 'number' && v.c >= 0 && v.c < n && v.c % 1 === 0; }
+  /* ---------- 자원(⏳ 시간 · 🪙 예산) ----------
+     챕터마다 CONFIG.budget 만큼 주어지고, 같은 챕터의 Stage들이 함께 씀. 선택지의 cost 만큼 줄어듦.
+     참가자 휴대폰에서만 따짐(발표 화면·집계는 그대로). 표 저장 형식은 바뀌지 않음 */
+  const BUDGET = SINGLE && CONFIG.budget ? { time: CONFIG.budget.time | 0, coin: CONFIG.budget.coin | 0 } : null;
+  const RES = [['time', '⏳', '시간'], ['coin', '🪙', '예산']];
+  function costOf(key, i) { const ch = STAGE[key].st.choices[i] || {}, c = ch.cost || {}; return { time: c.time | 0, coin: c.coin | 0 }; }
+  /* 같은 챕터의 다른 Stage에서 이미 쓴 자원. getVote(스테이지 키) = 그 사람의 표 */
+  function spentElse(key, getVote) {
+    const sg = STAGE[key], out = { time: 0, coin: 0 };
+    sg.c.stages.forEach(function (st) {
+      const k = sg.c.id + '_' + st.id;
+      if (k === key) return;
+      const v = getVote(k);
+      if (!validPick(v, STAGE[k].st.choices.length)) return;
+      const c = costOf(k, v.c); out.time += c.time; out.coin += c.coin;
+    });
+    return out;
+  }
+  function leftFor(key, getVote) { const s = spentElse(key, getVote); return { time: BUDGET.time - s.time, coin: BUDGET.coin - s.coin }; }
+  function shortOf(key, i, left) {             // 모자라는 자원 이름들 (빈 배열이면 고를 수 있음)
+    if (!BUDGET) return [];
+    const c = costOf(key, i);
+    return RES.filter(function (r) { return c[r[0]] > left[r[0]]; });
+  }
+  function fillBudget(x) {
+    if (!BUDGET) return x;
+    const f = function (t) { return String(t).replace(/\{시간\}/g, BUDGET.time).replace(/\{예산\}/g, BUDGET.coin); };
+    if (x && typeof x === 'object' && 't' in x) return { t: f(x.t), draft: x.draft };
+    return x == null ? x : f(x);
+  }
   function choicesOf(key, round) { const st = STAGE[key].st; return round === 2 ? st.final.choices : st.choices; }
   /* 화면에 놓는 순서(적은 순번의 목록)와 화면 번호 */
   function orderOf(key, round) { return round === 2 ? sameOrder(choicesOf(key, 2).length) : ORDER[key]; }
@@ -768,7 +802,13 @@
     const patch = {};
     playerIds().forEach(function (pid) {
       if (!S.players[pid].bot) return;
-      const pick = Math.floor(Math.random() * list.length);
+      let ok = list.map(function (x, i) { return i; });
+      if (BUDGET && c.sc.round === 1) {                          // 가상 참가자도 자원 안에서만 고름
+        const left = leftFor(c.sc.key, function (k) { return (S.votes[k] || {})[pid]; });
+        const fit = ok.filter(function (i) { return !shortOf(c.sc.key, i, left).length; });
+        if (fit.length) ok = fit;
+      }
+      const pick = ok[Math.floor(Math.random() * ok.length)];
       const v = { c: pick, t: Date.now() };
       v.r = BOT_REASONS[Math.floor(Math.random() * BOT_REASONS.length)];
       patch[pid] = v;
@@ -1144,7 +1184,7 @@
         h('small', null, '(이 발표자 화면에만 보입니다) '),
         h('button', { type: 'button', class: 'link shift-names__close', onclick: function () { S.ui.cell = null; lastSig = null; requestRender(); } }, '닫기')),
       list.length ? h('ul', { class: 'players' }, list.map(function (m) {
-        return h('li', { class: 'players__item', 'data-pid': m.pid }, h('span', { class: 'players__name' }, m.name), ' ', h('small', { class: 'players__dept' }, m.dept));
+        return h('li', { class: 'players__item', 'data-pid': m.pid }, h('span', { class: 'players__name' }, m.name), SHOW_DEPT ? [' ', h('small', { class: 'players__dept' }, m.dept)] : null);
       })) : h('p', { class: 'empty' }, '이 칸에는 아무도 없습니다.'));
   }
   function shiftTable(st, sum, key) {
@@ -1197,7 +1237,7 @@
         return h('li', { class: 'feed__item', 'data-pid': it.pid, 'data-choice': opt.live ? null : it.c,
           title: VIEW === 'host' ? '누르면 크게 보기' : null,
           onclick: VIEW === 'host' ? function () { zoomReason(vkey, it.pid); } : null },
-          CONFIG.reasonAnonymous ? null : h('span', { class: 'feed__who' }, it.name, ' ', h('small', null, it.dept)),   // 익명이면 이름·학과를 화면에 넣지 않음
+          CONFIG.reasonAnonymous ? null : h('span', { class: 'feed__who' }, it.name, SHOW_DEPT ? [' ', h('small', null, it.dept)] : null),   // 익명이면 이름·학과를 화면에 넣지 않음
           ch ? h('span', { class: 'feed__pick' }, pickLabel(vkey, it.c)) : null,
           h('span', { class: 'feed__text' }, it.r),
           VIEW === 'host' ? h('span', { class: 'feed__tools' },
@@ -1273,13 +1313,14 @@
       return h('div', { class: 'timeline__row' }, h('dt', null, r[0]), h('dd', null, T(r[1])));
     }));
   }
+  const SHOW_DEPT = CONFIG.showDept === true;   // (v3) 발표 화면·발표자 화면·휴대폰 위쪽에 학과를 보일지. 학과는 입력받아 CSV 에만 남음
   function playerList() {
     const ids = playerIds().sort(function (a, b) { return (S.players[a].t || 0) - (S.players[b].t || 0); });
     if (!ids.length) return h('p', { class: 'empty' }, '아직 입장한 사람이 없습니다.');
     return h('ul', { class: 'players' }, ids.map(function (pid) {
       const p = S.players[pid];
       return h('li', { class: 'players__item' + (p.bot ? ' is-bot' : '') },
-        h('span', { class: 'players__name' }, p.name), ' ', h('small', { class: 'players__dept' }, p.dept),
+        h('span', { class: 'players__name' }, p.name), SHOW_DEPT ? [' ', h('small', { class: 'players__dept' }, p.dept)] : null,
         VIEW === 'host' ? h('button', { type: 'button', class: 'link players__remove', title: '이 참가자 지우기', onclick: function () { removePlayer(pid); } }, '×') : null);
     }));
   }
@@ -1477,6 +1518,18 @@
         h('dl', { class: 'credits' }, (cr.roles || []).map(function (r) { return [h('dt', null, T(r[0])), h('dd', null, T(r[1]))]; })),
         h('p', { class: 'credits__team' }, CONTENT.team));
     },
+    /* (v3) LOREBOOK · 세계관: 챕터 맨 앞의 사례 개괄 한 장. 챕터 타이틀 카드도 여기서 뜸 */
+    overview: function (c) {
+      const cs = CASE[c.sc.caseId], ov = cs.overview || {};
+      return [h('section', { class: 'scene scene--lore scene--overview' },
+        h('header', { class: 'scene__head' },
+          h('p', { class: 'scene__case' }, 'LOREBOOK · 세계관', plain(cs.episode) ? [' · ', T(cs.episode)] : null),
+          h('h2', { class: 'scene__title' }, cs.title),
+          plain(ov.lead) ? h('p', { class: 'scene__sub' }, T(ov.lead)) : null),
+        h('dl', { class: 'overview' }, (ov.rows || []).map(function (r) {
+          return h('div', { class: 'overview__row' }, h('dt', null, T(r[0])), h('dd', null, T(r[1])));
+        }))), titleCard(cs)];
+    },
     /* 브리핑: 챕터 제목과 네 사람의 첫 대화 */
     briefing: function (c) {
       const cs = CASE[c.sc.caseId];
@@ -1487,10 +1540,7 @@
           h('h2', { class: 'scene__title' }, cs.title, plain(cs.when) ? h('small', null, ' — ', T(cs.when)) : null),
           plain(cs.teaser) ? h('p', { class: 'scene__sub' }, T(cs.teaser)) : null),
         lines.length ? vnStage(lines, c.step, cs.id) : null),
-        h('div', { class: 'title-card', 'aria-hidden': 'true' },
-          plain(cs.episode) ? h('p', { class: 'title-card__ep' }, T(cs.episode)) : null,
-          h('p', { class: 'title-card__title' }, cs.title),
-          plain(cs.when) ? h('p', { class: 'title-card__ep' }, T(cs.when)) : null)];
+        cs.overview ? null : titleCard(cs)];                       // 사례 개괄이 있으면 타이틀 카드는 그 장면에서
     },
     /* 투표 한 번 형식의 결과: 0 표·점수 → 1·2 두 인물의 반응 → 3 호감도 → 4 이유 */
     resultS: function (c) {
@@ -1522,12 +1572,17 @@
           h('p', { class: 'scene__case' }, cs.title),
           h('p', { class: 'hidden-banner hidden-banner--alert' }, '⚠️ SYSTEM ALERT : HIDDEN FACT UNLOCKED'),
           h('h2', { class: 'scene__title' }, T(hf.title))),
-        hf.log ? h('dl', { class: 'facts hidden-log' }, hf.log.map(function (r, i) {
+        hf.log ? (function () {
           const ln = lines[Math.min(c.step, lines.length - 1)] || {};
           const at = ln.n != null ? ln.n : c.step;
-          const on = !hf.logAt || (hf.logAt[i] || 0) <= at;              // logAt[i] = 몇 번째 대사부터 그 줄을 보일지
-          return on ? [h('dt', null, T(r[0])), h('dd', null, T(r[1]))] : null;
-        }).concat(plain(hf.source) ? [h('div', { class: 'hidden-log__src' }, '출처 · ', T(hf.source))] : [])) : sourceLine(hf.source),
+          const rows = hf.log.map(function (r, i) {
+            const on = !hf.logAt || (hf.logAt[i] || 0) <= at;            // logAt[i] = 몇 번째 대사부터 그 줄을 보일지
+            return on ? [h('dt', null, T(r[0])), h('dd', null, T(r[1]))] : null;
+          }).filter(Boolean);
+          // (v3) 출처는 첫 기록 줄이 나올 때 함께 나옴 (기록 없이 출처만 먼저 뜨지 않게)
+          return h('dl', { class: 'facts hidden-log' + (rows.length ? '' : ' is-empty') },
+            rows.concat(rows.length && plain(hf.source) ? [h('div', { class: 'hidden-log__src' }, '출처 · ', T(hf.source))] : []));
+        })() : sourceLine(hf.source),
         lines.length ? vnBox(lines, c.step, cs.id) : null);
     },
     /* 다음 사례로 넘어가는 말 */
@@ -1537,7 +1592,10 @@
       return h('section', { class: 'scene scene--outro scene--vn vn' },
         h('header', { class: 'scene__head' }, h('p', { class: 'scene__case' }, cs.title)),
         vnStage(lines, c.step, cs.id),
-        last && plain(cs.outroBanner) ? h('p', { class: 'route-clear outro__banner' }, T(cs.outroBanner)) : null);
+        last && plain(cs.outroBanner) ? [h('div', { class: 'outro__veil', 'aria-hidden': 'true' }),
+          h('p', { class: 'route-clear outro__banner' }, plain(cs.outroBanner).split(/\s*→\s*/).map(function (p, i) {   // → 앞뒤로 줄을 나눔
+            return h('span', { class: 'outro__line' + (i ? ' outro__line--sub' : '') }, i ? '→ ' + p : p);
+          }))] : null);
     },
     caseIntro: function (c) {
       const cs = CASE[c.sc.caseId];
@@ -1876,14 +1934,22 @@
     if (c.step === 0) {
       el.appendChild(h('p', { class: 'tutorial__role' }, T(tt.role)));
       el.appendChild(h('ol', { class: 'tutorial__steps' }, (tt.steps || []).map(function (s, i) {
-        return h('li', null, h('span', { class: 'tutorial__icon' }, s[0]), h('strong', null, T(s[1])), plain(s[2]) ? h('small', null, T(s[2])) : null);
+        if (!BUDGET && s[0] === '⏳') return null;                  // 자원 규칙을 끈 경우
+        return h('li', null, h('span', { class: 'tutorial__icon' }, s[0]), h('strong', null, T(s[1])), plain(s[2]) ? h('small', null, T(fillBudget(s[2]))) : null);
       })));
       return el;
     }
     el.appendChild(h('p', { class: 'tutorial__rule' }, T(tt.rule)));
     el.appendChild(gauge(null, null));
     el.appendChild(h('p', { class: 'score-rule' }, T(fillScore(CONTENT.howto.rule))));
+    if (BUDGET && plain(tt.budgetRule)) el.appendChild(h('p', { class: 'budget-rule' }, h('span', { class: 'budget-rule__icons emo' }, '⏳🪙'), ' ', T(fillBudget(tt.budgetRule))));
     return el;
+  }
+  function titleCard(cs) {
+    return h('div', { class: 'title-card', 'aria-hidden': 'true' },
+      plain(cs.episode) ? h('p', { class: 'title-card__ep' }, T(cs.episode)) : null,
+      h('p', { class: 'title-card__title' }, cs.title),
+      plain(cs.when) ? h('p', { class: 'title-card__ep' }, T(cs.when)) : null);
   }
   /* 엔딩 장면 공통 틀: 반 루트(또는 발표자가 고른 미리보기 루트)의 내용을 보여 줌 */
   function endingScene(c, label, body) {
@@ -1950,7 +2016,7 @@
   function sceneSound(c, kind) {
     const t = c.sc.type;
     if (kind === 'scene') {
-      if (t === 'caseIntro' || t === 'briefing') return SFX.play('title');
+      if (t === 'caseIntro' || t === 'overview' || (t === 'briefing' && !CASE[c.sc.caseId].overview)) return SFX.play('title');
       if (t === 'hiddenFact') return SFX.play('hidden');
       if (t === 'resultS') {
         SFX.play('tally');
@@ -2121,7 +2187,7 @@
           h('span', { class: 'reason-zoom__pos' }, (i + 1) + ' / ' + items.length)),
         h('p', { class: 'reason-zoom__text' }, it.r),
         // 발표자가 골라 크게 띄운 이유에는 쓴 사람 이름을 같이 보여 줌 (config.js 의 reasonZoomName)
-        CONFIG.reasonZoomName || !CONFIG.reasonAnonymous ? h('p', { class: 'reason-zoom__who' }, '— ', h('strong', null, it.name), ' ', h('small', null, it.dept)) : null,
+        CONFIG.reasonZoomName || !CONFIG.reasonAnonymous ? h('p', { class: 'reason-zoom__who' }, '— ', h('strong', null, it.name), SHOW_DEPT ? [' ', h('small', null, it.dept)] : null) : null,
         VIEW === 'host' ? h('p', { class: 'reason-zoom__tools' },
           h('button', { type: 'button', class: 'reason-zoom__prev', onclick: function () { zoomStep(-1); } }, '◀ 이전 이유'),
           h('button', { type: 'button', class: 'reason-zoom__next', onclick: function () { zoomStep(1); } }, '다음 이유 ▶'),
@@ -2131,6 +2197,35 @@
   /* ============================================================
      장면별 화면 (참가자 휴대폰)
      ============================================================ */
+  /* 휴대폰 투표 칸 오른쪽 위 자원 표시. left = 이 Stage 전에 남은 양, pick = 지금 고른(고를) 선택지가 쓸 양.
+     아이콘 하나 = 1. 진하게 = 남음, 깜빡임 = 이번에 쓸 것, 흐리게 = 이미 씀 */
+  function budgetPill(left, pick, after) {
+    return h('div', { class: 'budget' + (after ? ' budget--after' : ''), 'aria-label': RES.map(function (r) {
+      return r[2] + ' ' + Math.max(0, left[r[0]] - (pick ? pick[r[0]] : 0)) + '/' + BUDGET[r[0]] + ' 남음';
+    }).join(', ') },
+      RES.map(function (r) {
+        const total = BUDGET[r[0]], have = Math.max(0, left[r[0]]), use = pick ? Math.min(have, pick[r[0]]) : 0, icons = [];
+        for (let n = 0; n < total; n++) {
+          // 앞쪽부터: 남을 것 → 이번에 쓸 것 → 이미 쓴 것
+          const cls = n < have - use ? 'is-have' : n < have ? 'is-use' : 'is-spent';
+          icons.push(h('span', { class: 'budget__i ' + cls }, r[1]));
+        }
+        return h('span', { class: 'budget__row', 'data-res': r[0] },
+          h('span', { class: 'budget__label' }, r[2]), h('span', { class: 'budget__icons emo' }, icons),
+          h('b', { class: 'budget__n' }, String(have - use)));
+      }),
+      after ? h('span', { class: 'budget__note' }, '이번 챕터에 남은 자원') : null);
+  }
+  function costTag(cost, short) {
+    return h('span', { class: 'choice__cost' },
+      RES.map(function (r) {
+        if (!cost[r[0]]) return null;
+        const lack = short.some(function (x) { return x[0] === r[0]; });
+        return h('span', { class: 'cost' + (lack ? ' is-lack' : ''), 'data-res': r[0], title: r[2] + ' ' + cost[r[0]] },
+          h('span', { class: 'emo' }, r[1].repeat(cost[r[0]])));
+      }),
+      short.length ? h('span', { class: 'cost__lack' }, short.map(function (x) { return x[2]; }).join('·') + ' 부족') : null);
+  }
   function pHead(c) {
     const cs = c.sc.caseId ? CASE[c.sc.caseId] : null;
     const sg = c.sc.key ? STAGE[c.sc.key] : null;
@@ -2215,9 +2310,15 @@
         return wrap;
       }
       const form = h('form', { class: 'ballot', novalidate: true });
+      // 자원: 같은 챕터 다른 Stage에서 쓴 만큼 뺀 나머지. 모자라는 선택지는 잠김
+      const left = BUDGET && !second ? leftFor(key, function (k) { return S.myVotes[k]; }) : null;
+      if (left && d.c != null && shortOf(key, d.c, left).length) d.c = null;
+      let pill = left ? budgetPill(left, d.c != null ? costOf(key, d.c) : null) : null;
+      if (pill) wrap.appendChild(pill);
       const send = function () {
         if (sn.sending) return;
         if (d.c == null) { sn.error = SINGLE ? '하나를 골라 주세요.' : '대사를 하나 골라 주세요.'; requestRender(); return; }
+        if (left && shortOf(key, d.c, left).length) { sn.error = '남은 자원이 모자라 그 선택지는 고를 수 없습니다.'; requestRender(); return; }
         if (!reasonOk(d.r)) {
           sn.error = '고른 이유를 한 줄 적어 주세요.' + ((CONFIG.reasonMin || 1) > 1 ? ' (' + CONFIG.reasonMin + '자 이상)' : '');
           S.ui.focusReason = true; requestRender(); return;
@@ -2235,18 +2336,23 @@
         });
       };
       onEnter(form, send);
-      form.appendChild(h('p', { class: 'ballot__prompt' }, SINGLE ? '어떻게 할까요?' : second ? '추가 자료를 보고 생각이 달라졌나요? 최종 대사를 골라 주세요.' : '어떤 대사로 답할까요?'));
+      form.appendChild(h('p', { class: 'ballot__prompt' + (left ? ' ballot__prompt--budget' : '') },
+        left ? T(fillBudget(CONTENT.budgetPrompt || '⏳ 시간과 🪙 예산은 이번 챕터의 두 Stage가 함께 씁니다.')) : SINGLE ? '어떻게 할까요?' : second ? '추가 자료를 보고 생각이 달라졌나요? 최종 대사를 골라 주세요.' : '어떤 대사로 답할까요?'));
       orderOf(key, round).forEach(function (i, p) {               // 화면 순서대로 놓되, 표에는 적은 순번(i)을 보냄
         const ch = list[i];
-        const input = h('input', { type: 'radio', name: 'choice', value: String(i), id: 'choice-' + i, checked: d.c === i,
+        const short = left ? shortOf(key, i, left) : [];
+        const locked = short.length > 0;
+        const input = h('input', { type: 'radio', name: 'choice', value: String(i), id: 'choice-' + i, checked: d.c === i, disabled: locked,
           onchange: function () {
             d.c = i; d.touched = true;
             Array.prototype.forEach.call(form.querySelectorAll('.ballot__choice'), function (el) { el.classList.toggle('is-selected', el.getAttribute('data-choice') === String(i)); });
+            if (pill) { const np = budgetPill(left, costOf(key, i)); pill.replaceWith(np); pill = np; }   // 고르면 쓰일 자원을 미리 보여 줌
           } });
-        form.appendChild(h('label', { class: 'ballot__choice' + (d.c === i ? ' is-selected' : ''), for: 'choice-' + i, 'data-choice': i },
+        form.appendChild(h('label', { class: 'ballot__choice' + (d.c === i ? ' is-selected' : '') + (locked ? ' is-locked' : ''), for: 'choice-' + i, 'data-choice': i },
           input,
           h('span', { class: 'choice__num' }, NUM[p]),
           SINGLE ? h('strong', { class: 'choice__tag' }, ch.tag) : null,
+          left ? costTag(costOf(key, i), short) : null,
           inert(function () { return h('span', { class: 'choice__line' }, QL, T(ch.line), QR); }),
           CONFIG.showPolicyOnVote && !SINGLE ? inert(function () { return h('span', { class: 'choice__policy' }, ch.tag, plain(ch.policy) ? [' · ', T(ch.policy)] : null); }) : null));
       });
@@ -2303,6 +2409,10 @@
       const key = c.sc.key, sg = STAGE[key], res = S.results[key];
       const sc = stageScore(key, S.myVotes[key]);
       const wrap = h('section', { class: 'pscene pscene--result' }, pHead(c));
+      if (BUDGET) {                                                // 이번 Stage까지 쓰고 남은 자원
+        const mine = S.myVotes[key], l = leftFor(key, function (k) { return S.myVotes[k]; });
+        wrap.appendChild(budgetPill(l, validPick(mine, sg.st.choices.length) ? costOf(key, mine.c) : null, true));
+      }
       if (sc == null) wrap.appendChild(h('p', { class: 'notice' }, '이번 Stage에 투표하지 않았습니다.'));
       else {
         append(wrap, myChoice(key, 1));
@@ -2384,7 +2494,7 @@
     texts.forEach(function (x) {
       const str = x && typeof x === 'object' && 't' in x ? x.t : String(x == null ? '' : x);
       const re = /\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g; let m;
-      while ((m = re.exec(str))) { const id = m[2] || m[1]; if (GLOSSARY[id] && ids.indexOf(id) < 0) ids.push(id); }
+      while ((m = re.exec(str))) { const id = m[2] || m[1]; if (GLOSSARY[id] && !termOff(id) && ids.indexOf(id) < 0) ids.push(id); }
     });
     return ids;
   }
@@ -2434,7 +2544,7 @@
     if (!S.me.joined || S.me.editing) { root.appendChild(joinForm()); return root; }
     const c = cur();
     root.appendChild(h('header', { class: 'play__me' },
-      h('span', null, h('strong', null, S.me.name), ' · ' + S.me.dept),
+      h('span', null, h('strong', null, S.me.name), SHOW_DEPT ? ' · ' + S.me.dept : null),
       h('button', { type: 'button', class: 'link', onclick: function () { S.me.editing = true; S.me.error = ''; requestRender(); } }, '수정')));
     root.appendChild((PLAY[c.sc.type] || PLAY.wait)(c));
     return root;
@@ -2499,7 +2609,17 @@
       return h('span', { class: 'heart ' + signClass(v), 'data-char': ch.id, title: (SINGLE ? w.name : w.tag || w.name) + ' 호감도' }, h('span', { class: 'emo' }, w.emoji), h('span', { class: 'heart__name' }, SINGLE ? w.name : w.tag || w.name), h('b', null, h('span', { class: 'heart__sym' }, v < 0 ? '💔' : '❤'), fmtSigned(v)));
     }) : []);
     if (chrome.sound) chrome.sound.hidden = !(CONFIG.sound !== false && c.snd && !SFX.ready());
-    document.body.setAttribute('data-case', VIEW === 'play' ? '' : (c.sc.caseId || ''));
+    const caseNow = VIEW === 'play' ? '' : (c.sc.caseId || '');
+    if (VIEW !== 'play' && document.body.getAttribute('data-case') !== caseNow && document.body.hasAttribute('data-case')) bgWipe(caseNow);
+    document.body.setAttribute('data-case', caseNow);
+  }
+  /* (v3) 챕터가 바뀌어 배경이 달라질 때: 분홍 빛 막이 덮였다 걷히며 새 배경이 드러남 */
+  function bgWipe(caseId) {
+    const old = document.querySelector('.bg-wipe');
+    if (old) old.remove();
+    const el = h('div', { class: 'bg-wipe', 'data-to': caseId || 'title', 'aria-hidden': 'true' });
+    document.body.appendChild(el);
+    setTimeout(function () { el.remove(); }, 1600);
   }
 
   let ctl = null;
@@ -2532,7 +2652,15 @@
 
     ctl.sndBtn = h('button', { type: 'button', title: '발표 화면에서 나는 효과음. 발표 화면 왼쪽 아래 "소리 켜기"를 한 번 눌러야 소리가 납니다',
       onclick: function () { setState({ snd: !cur().snd }); } });
-    ctl.note = h('p', { class: 'controls__note', hidden: true });     // 발표자 메모(발표 화면에는 안 나옴)
+    ctl.note = h('p', { class: 'controls__note', hidden: true });     // 발표자 메모·대본(발표 화면에는 안 나옴)
+    // (v3) 용어 설명 켜고 끄기: 끈 용어는 발표 화면·휴대폰에서 밑줄 없이 글자로만 나옴. 시간 체크 때 조절
+    ctl.termBoxes = {};
+    const termList = Object.keys(GLOSSARY).map(function (id) {
+      const box = h('input', { type: 'checkbox', checked: !termOff(id),
+        onchange: function () { const p = {}; p['termsOff/' + id] = box.checked ? null : true; setState(p); } });
+      ctl.termBoxes[id] = box;
+      return h('label', { class: 'controls__term' }, box, ' ', plain(GLOSSARY[id].term || id).replace(/\s*\(.*$/, ''));
+    });
     return h('div', { class: 'controls' },
       ctl.note,
       h('div', { class: 'controls__main' }, ctl.prev, ctl.next, ctl.pos, ctl.jump, ctl.routeBox, ctl.voteBox, ctl.sndBtn),
@@ -2551,7 +2679,11 @@
           const el = document.documentElement;
           if (document.fullscreenElement) document.exitFullscreen(); else if (el.requestFullscreen) el.requestFullscreen().catch(function () {});
         } }, '전체 화면'),
-        ctl.resetBtn, ctl.resetYes, ctl.resetNo));
+        ctl.resetBtn, ctl.resetYes, ctl.resetNo),
+      h('details', { class: 'controls__more controls__terms' },
+        h('summary', null, '용어 설명'),
+        h('span', { class: 'controls__hint' }, '체크를 풀면 그 용어는 밑줄·설명 없이 나옵니다'),
+        termList));
   }
   /* 발표자 메모: 지금 장면에 맞는 메모(Stage → 사례 → 공통 순으로 찾음) */
   function hostNote(c) {
@@ -2571,14 +2703,38 @@
     if (!plain(n) && CONTENT.notes) n = CONTENT.notes[t];
     return plain(n) ? n : null;
   }
+  /* (v3) 발표자 대본: 지금 발표 화면에 나와 있는 대사 한 줄과 다음 줄 */
+  function scriptLines(c) {
+    const t = c.sc.type, cs = c.sc.caseId ? CASE[c.sc.caseId] : null;
+    let lines = null, i = c.step;
+    if (t === 'briefing') lines = cs.briefing;
+    else if (t === 'hiddenFact') lines = (cs.hidden || {}).lines;
+    else if (t === 'outro') lines = cs.outro;
+    else if (t === 'situation' && c.step >= 1) { lines = STAGE[c.sc.key].st.dialogue; i = c.step - 1; }
+    else if (t === 'resultS' && (c.step === 1 || c.step === 2)) { lines = reactLinesS(c.sc.key); i = c.step - 1; }
+    else if (t === 'unlock' && SINGLE && c.step < unlockAt(c.sc.caseId)) lines = cs.mapLines;
+    else if (t === 'cutscene') { const r = endingRouteFor(c.sc.caseId); lines = r ? cs.routes[r].cutscene : null; }
+    if (!lines || !lines[i]) return null;
+    const line = function (ln) {
+      if (!ln) return null;
+      const w = who(ln.who, c.sc.caseId, c.sc.key);
+      return [h('b', null, w ? plain(w.name) : '알림'), plain(ln.mood) ? h('em', null, ' (' + plain(ln.mood) + ')') : null, ' ', plain(ln.text)];
+    };
+    const next = lines[i + 1];
+    return [h('span', { class: 'controls__script-now' }, line(lines[i])),
+      next ? h('span', { class: 'controls__script-next' }, '다음 → ', line(next)) : null];
+  }
   function updateControls() {
     if (!ctl) return;
     const c = cur();
     ctl.sndBtn.hidden = CONFIG.sound === false;
     ctl.sndBtn.textContent = '효과음: ' + (c.snd ? '켬' : '끔');
-    const note = hostNote(c);
-    ctl.note.hidden = !note;
-    ctl.note.replaceChildren(h('strong', null, '메모 '), note ? T(note) : '');
+    const note = hostNote(c), script = scriptLines(c);
+    ctl.note.hidden = !note && !script;
+    ctl.note.replaceChildren.apply(ctl.note, [
+      note ? h('span', { class: 'controls__memo' }, h('strong', null, '메모 '), T(note)) : null,
+      script ? h('span', { class: 'controls__script' }, h('strong', null, '대본 '), script) : null].filter(Boolean));
+    Object.keys(ctl.termBoxes).forEach(function (id) { ctl.termBoxes[id].checked = !termOff(id); });
     ctl.prev.disabled = c.idx === 0 && c.step === 0;
     ctl.next.disabled = c.idx === SCENES.length - 1 && c.step === c.steps - 1;
     ctl.pos.textContent = '장면 ' + (c.idx + 1) + ' / ' + SCENES.length;
@@ -2643,7 +2799,7 @@
     const st = S.state || {};
     const editing = {};
     Object.keys(S.draft).forEach(function (k) { editing[k] = !!S.draft[k].editing; });
-    return stable({ me: [S.me.name, S.me.dept], sc: st.scene, step: st.step, open: st.open, peek: st.peek,
+    return stable({ me: [S.me.name, S.me.dept], sc: st.scene, step: st.step, open: st.open, peek: st.peek, off: st.termsOff,
       my: S.myVotes, res: S.results, sends: S.sends, ed: editing });
   }
   function render() {
@@ -2768,6 +2924,17 @@
       let even = 0;                                               // 선택지마다 같은 수가 고르면
       keys.forEach(function (k) { const l = STAGE[k].st.choices; even += l.reduce(function (a, c) { return a + (c.score | 0); }, 0) / l.length; });
       sims.push('골고루 나뉘면 → ' + r2(even) + '점, 엔딩 ' + routeOf(even, full));
+      if (BUDGET && keys.length === 2) {                          // 자원 때문에 막히는 조합 (Stage 1 · Stage 2)
+        const blocked = [];
+        STAGE[keys[0]].st.choices.forEach(function (a, i) {
+          STAGE[keys[1]].st.choices.forEach(function (b, j) {
+            const x = costOf(keys[0], i), y = costOf(keys[1], j);
+            const why = RES.filter(function (r) { return x[r[0]] + y[r[0]] > BUDGET[r[0]]; }).map(function (r) { return r[2]; });
+            if (why.length) blocked.push(plain(a.tag) + ' + ' + plain(b.tag) + ' (' + why.join('·') + ' 부족)');
+          });
+        });
+        sims.push('자원 ⏳' + BUDGET.time + '·🪙' + BUDGET.coin + '로 막히는 조합: ' + (blocked.join(' / ') || '없음'));
+      }
       return h('section', { class: 'check__case' },
         h('h2', null, cs.title),
         h('p', null, '만점 ' + full + '점 · 엔딩 A ' + r2(CONFIG.routeCut.A * full) + '점 이하 · 엔딩 C ' + r2(CONFIG.routeCut.C * full) + '점 이상 · 그 사이 엔딩 B'),
@@ -2780,6 +2947,7 @@
                 (plain(st.reasonPrompt) ? ' · 이유 칸: ' + plain(st.reasonPrompt) : ''))),
             h('table', { class: 'check__table' },
               h('thead', null, h('tr', null, h('th', null, '화면'), h('th', null, '선택지'), h('th', null, '점수'),
+                BUDGET ? h('th', null, '자원') : null,
                 chars.map(function (c) { return h('th', null, who(c.id, cs.id, k).name); }), h('th', null, '반응하는 사람'))),
               h('tbody', null, orderOf(k, 1).map(function (i, p) {
                 const ch = st.choices[i], af = ch.affinity || {};
@@ -2788,6 +2956,7 @@
                   h('td', null, NUM[p] || String(p + 1), i !== p ? h('small', null, ' (적은 순번 ' + i + ')') : null),
                   h('td', null, h('strong', null, plain(ch.tag)), free ? h('small', { class: 'check__free' }, ' 손해 보는 사람 없음') : null, h('br'), h('small', null, T(ch.line))),
                   h('td', null, String(ch.score)),
+                  BUDGET ? h('td', null, '⏳' + costOf(k, i).time + ' 🪙' + costOf(k, i).coin) : null,
                   chars.map(function (c) { return affCell(af[c.id]); }),
                   h('td', null, (ch.react || []).map(function (r) { const w = who(r.who, cs.id, k); return w ? w.name : r.who; }).join(', ') || '없음'));
               }))));

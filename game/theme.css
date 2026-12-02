@@ -972,3 +972,80 @@ body.view-screen .scene--hidden > .source, body.view-host .scene--hidden > .sour
 .dex--all .dex__tags { position: absolute; top: -1.05em; left: .9em; margin: 0; }
 .dex--all .dex__tags .dex__tag { position: static; }
 .dex__facts dd { text-wrap: pretty; word-break: keep-all; }
+
+/* ============================================================
+   v3 추가
+   ============================================================ */
+/* LOREBOOK · 세계관: 챕터 앞 사례 개괄 */
+.scene--overview .scene__sub { text-align: center; font-size: 1.1em; color: var(--ink-soft); }
+.overview { display: grid; gap: .55em; max-width: 60em; width: 100%; margin: .6em auto 0; padding: 1.1em 1.5em; background: #fff; border-radius: 24px;
+  box-shadow: 0 0 0 3px #fff, 0 0 0 6px var(--pink-2), 0 10px 22px rgba(200, 120, 160, .2); }
+.overview__row { display: grid; grid-template-columns: 8.5em 1fr; gap: 1em; align-items: baseline; padding: .35em 0; border-bottom: 1px dashed var(--line); }
+.overview__row:last-child { border-bottom: 0; }
+.overview dt { font-family: var(--title); font-size: 1.15em; color: var(--pink-d); }
+.overview dd { margin: 0; line-height: 1.6; word-break: keep-all; text-wrap: pretty; }
+.overview__row:last-child dt, .overview__row:last-child dd { font-weight: 700; color: var(--lav); }
+.stage[data-enter="scene"] .overview__row { animation: dgd-rise .5s ease-out both; }
+.stage[data-enter="scene"] .overview__row:nth-child(2) { animation-delay: .1s; }
+.stage[data-enter="scene"] .overview__row:nth-child(3) { animation-delay: .2s; }
+.stage[data-enter="scene"] .overview__row:nth-child(4) { animation-delay: .3s; }
+.stage[data-enter="scene"] .overview__row:nth-child(5) { animation-delay: .4s; }
+/* 타이틀 카드가 걷힌 뒤에 개괄이 올라오게 */
+.stage[data-enter="scene"][data-type="overview"] > .scene { animation: dgd-fade .6s 1.8s ease-out both; }
+.stage[data-enter="scene"][data-type="overview"] .overview__row { animation-delay: 2.1s; }
+
+/* 챕터 전환: 배경이 바뀔 때 분홍 빛 막이 덮였다 걷힘 */
+.bg-wipe { position: fixed; inset: 0; z-index: 20; pointer-events: none;
+  background: radial-gradient(circle at 50% 50%, #fff 0%, #ffe6f1 45%, #e9e0ff 100%);
+  animation: vn-wipe 1.5s ease-in-out both; }
+.bg-wipe::after { content: "♡ ✦ ♡"; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); font-size: 2.4em; letter-spacing: .5em; color: var(--pink-2); }
+@keyframes vn-wipe {
+  0% { opacity: 1; clip-path: circle(150% at 50% 50%); }
+  45% { opacity: 1; clip-path: circle(150% at 50% 50%); }
+  100% { opacity: 0; clip-path: circle(0% at 50% 50%); }
+}
+@media (prefers-reduced-motion: reduce) { .bg-wipe { display: none; } }
+
+/* 챕터 끝 배너: 인물 위로 겹치지 않게 막을 깔고, → 앞뒤로 두 줄 */
+.scene--outro > .outro__veil { position: absolute; inset: 0; z-index: 6; pointer-events: none;
+  background: radial-gradient(ellipse at 50% 38%, rgba(255, 255, 255, .82) 0%, rgba(255, 240, 247, .6) 40%, rgba(255, 240, 247, 0) 75%); }
+.stage[data-enter] .scene--outro > .outro__veil { animation: dgd-fade .6s ease-out both; }
+.scene--outro > .route-clear { top: 22vh; display: flex; flex-direction: column; align-items: center; gap: .15em; }
+.outro__line { display: block; white-space: nowrap; }
+.outro__line--sub { font-size: .62em; letter-spacing: .06em; color: var(--lav); -webkit-text-stroke-width: 5px; }
+
+/* 휴대폰: 자원(⏳ 시간 · 🪙 예산) */
+body.view-play .pscene--vote { position: relative; }
+body.view-play .pscene--vote .pscene__head { padding-right: 8.6em; min-height: 3.2em; }
+.budget { position: absolute; top: .9em; right: .9em; display: grid; gap: .2em; padding: .45em .7em; background: var(--pink-3); border-radius: 14px;
+  box-shadow: 0 0 0 2px var(--pink-2); font-size: .78em; line-height: 1.2; }
+.budget--after { position: static; justify-self: start; width: fit-content; margin: 0 0 .8em; }
+.budget__row { display: flex; align-items: center; gap: .35em; white-space: nowrap; }
+.budget__label { min-width: 2.2em; font-family: var(--title); color: var(--ink-soft); }
+.budget__icons { display: inline-flex; gap: .05em; }
+.budget__i.is-spent { opacity: .18; filter: grayscale(1); }
+.budget__i.is-use { animation: vn-use 1s ease-in-out infinite; }
+@keyframes vn-use { 50% { opacity: .25; transform: scale(.85); } }
+.budget__n { min-width: 1em; text-align: right; color: var(--pink-d); font-variant-numeric: tabular-nums; }
+.budget__note { font-size: .85em; color: var(--ink-soft); }
+.ballot__prompt--budget { padding: .55em .8em; font-size: .92em; line-height: 1.5; color: var(--ink); background: #fff8fb; border-radius: 14px; box-shadow: inset 0 0 0 2px #ffe0ee; }
+.choice__cost { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .5em; margin: 0 0 .2em .4em; font-size: .85em; vertical-align: middle; }
+.choice__cost .cost { padding: 0 .45em; background: #fff8fb; border-radius: 999px; box-shadow: inset 0 0 0 1.5px #ffe0ee; }
+.choice__cost .cost.is-lack { box-shadow: inset 0 0 0 1.5px #c9c3d6; filter: grayscale(.6); }
+.cost__lack { font-family: var(--title); color: #8a8fb8; }
+.ballot__choice.is-locked { cursor: not-allowed; opacity: .55; background: #f7f4f8; border-style: dashed; }
+.ballot__choice.is-locked .choice__line, .ballot__choice.is-locked .choice__tag { text-decoration: line-through; text-decoration-color: rgba(138, 143, 184, .6); }
+/* 튜토리얼 공략 룰의 자원 규칙 */
+.budget-rule { max-width: 46em; margin: .8em auto 0; padding: .7em 1.1em; text-align: center; line-height: 1.6; background: #fff; border-radius: 18px; box-shadow: 0 0 0 3px var(--pink-2); }
+.budget-rule__icons { font-size: 1.2em; }
+
+/* 발표자 화면: 메모와 대본 */
+body.view-host .controls__note { display: flex; flex-direction: column; gap: .25em; }
+.controls__script { display: flex; flex-direction: column; gap: .1em; }
+.controls__script-now b, .controls__script-next b { color: var(--pink-d); }
+.controls__script-now em, .controls__script-next em { color: var(--ink-soft); font-size: .92em; }
+.controls__script-next { font-size: .9em; color: var(--ink-soft); }
+.controls__terms[open] { display: flex; flex-wrap: wrap; align-items: center; gap: .3em .9em; }
+.controls__term { white-space: nowrap; font-size: 14px; }
+.controls__hint { flex-basis: 100%; font-size: 12px; color: var(--ink-soft); }
+body.view-play .ballot__choice .choice__line { display: block; margin-top: .2em; }
