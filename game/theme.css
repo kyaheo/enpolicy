@@ -976,23 +976,37 @@ body.view-screen .scene--hidden > .source, body.view-host .scene--hidden > .sour
 /* ============================================================
    v3 추가
    ============================================================ */
-/* LOREBOOK · 세계관: 챕터 앞 사례 개괄 */
-.scene--overview .scene__sub { text-align: center; font-size: 1.1em; color: var(--ink-soft); }
-.overview { display: grid; gap: .55em; max-width: 60em; width: 100%; margin: .6em auto 0; padding: 1.1em 1.5em; background: #fff; border-radius: 24px;
-  box-shadow: 0 0 0 3px #fff, 0 0 0 6px var(--pink-2), 0 10px 22px rgba(200, 120, 160, .2); }
-.overview__row { display: grid; grid-template-columns: 8.5em 1fr; gap: 1em; align-items: baseline; padding: .35em 0; border-bottom: 1px dashed var(--line); }
-.overview__row:last-child { border-bottom: 0; }
-.overview dt { font-family: var(--title); font-size: 1.15em; color: var(--pink-d); }
-.overview dd { margin: 0; line-height: 1.6; word-break: keep-all; text-wrap: pretty; }
-.overview__row:last-child dt, .overview__row:last-child dd { font-weight: 700; color: var(--lav); }
-.stage[data-enter="scene"] .overview__row { animation: dgd-rise .5s ease-out both; }
-.stage[data-enter="scene"] .overview__row:nth-child(2) { animation-delay: .1s; }
-.stage[data-enter="scene"] .overview__row:nth-child(3) { animation-delay: .2s; }
-.stage[data-enter="scene"] .overview__row:nth-child(4) { animation-delay: .3s; }
-.stage[data-enter="scene"] .overview__row:nth-child(5) { animation-delay: .4s; }
-/* 타이틀 카드가 걷힌 뒤에 개괄이 올라오게 */
-.stage[data-enter="scene"][data-type="overview"] > .scene { animation: dgd-fade .6s 1.8s ease-out both; }
-.stage[data-enter="scene"][data-type="overview"] .overview__row { animation-delay: 2.1s; }
+/* LOREBOOK · 세계관: 챕터 앞 사례 개괄. 상자 없이 배경 위에 (타이틀 카드가 화면 전체를 덮게) */
+body.view-screen .stage:has(> .scene--overview), body.view-host .stage:has(> .scene--overview) {
+  width: 100%; margin: 0; padding: 0; background: none; box-shadow: none; border-radius: 0; backdrop-filter: none;
+  flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; }
+.stage:has(> .scene--overview)::after { content: none !important; }
+.scene--overview { position: relative; flex: 1 1 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.6vh; padding: 3vh 5vw; }
+.scene--overview::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; background: radial-gradient(ellipse at 50% 50%, rgba(255, 240, 247, .35), rgba(58, 40, 70, .5)); }
+.scene--overview > .scene__head { margin: 0; text-align: center; background: none; box-shadow: none; padding: 0; }
+.scene--overview .scene__title { font-size: 2.8em; color: #ff7fb2; -webkit-text-stroke: 7px #fff; paint-order: stroke fill; filter: drop-shadow(0 4px 10px rgba(120, 70, 160, .4)); }
+.scene--overview .scene__sub { margin: .3em 0 0; font-family: var(--title); font-size: 1.35em; color: #fff; text-shadow: 0 2px 8px rgba(42, 33, 82, .8); }
+.ov-facts { margin: .5em 0 0; font-size: 1.05em; color: #fff; text-shadow: 0 2px 6px rgba(42, 33, 82, .8); }
+.ov-facts__dot { opacity: .7; }
+.ov-board { width: min(90vw, 74em); padding: 1.4em 2em 1.2em; background: rgba(255, 255, 255, .94); border-radius: 26px;
+  box-shadow: 0 0 0 3px #fff, 0 0 0 6px var(--pink-2), 0 12px 26px rgba(80, 40, 90, .25); }
+.ov-vs { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 1.6em; }
+.ov-side { padding: 0; }
+.ov-side__who { margin: 0 0 .35em; font-family: var(--title); font-size: 1.35em; }
+.ov-side[data-side="0"] .ov-side__who { color: #2B6CB0; }
+.ov-side[data-side="1"] .ov-side__who { color: #C05621; }
+.ov-side__text { margin: 0; font-size: 1.12em; line-height: 1.6; word-break: keep-all; text-wrap: pretty; }
+.ov-vs__mark { display: grid; place-items: center; width: 2.4em; height: 2.4em; font-family: var(--title); font-size: 1.2em; color: #fff; background: linear-gradient(180deg, #ff8cbb, var(--pink-d)); border-radius: 50%; box-shadow: 0 3px 10px rgba(233, 70, 138, .4); }
+.ov-question { margin: 1em 0 0; padding-top: .9em; border-top: 2px dashed var(--pink-2); text-align: center; font-family: var(--title); font-size: 1.4em; color: var(--ink); word-break: keep-all; }
+.ov-question__tag { color: var(--pink-d); }
+.ov-now { margin: 0; padding: .25em 1.1em; font-size: 1em; color: var(--ink); background: rgba(255, 255, 255, .85); border-radius: 999px; }
+/* 타이틀 카드가 걷힌 뒤에 차례로 올라오게 */
+.stage[data-enter="scene"][data-type="overview"] .scene--overview > * { animation: dgd-rise .55s ease-out both; }
+.stage[data-enter="scene"][data-type="overview"] .scene--overview > :nth-child(1) { animation-delay: 1.9s; }
+.stage[data-enter="scene"][data-type="overview"] .scene--overview > :nth-child(2) { animation-delay: 2.1s; }
+.stage[data-enter="scene"][data-type="overview"] .scene--overview > :nth-child(3) { animation-delay: 2.3s; }
+.stage[data-enter="scene"][data-type="overview"] .scene--overview > :nth-child(4) { animation-delay: 2.6s; }
+@media (max-width: 900px) { .ov-vs { grid-template-columns: 1fr; } }
 
 /* 챕터 전환: 배경이 바뀔 때 분홍 빛 막이 덮였다 걷힘 */
 .bg-wipe { position: fixed; inset: 0; z-index: 20; pointer-events: none;
@@ -1068,3 +1082,32 @@ body.view-play .ballot__choice .choice__line { display: block; margin-top: .2em;
 .budget-rule__res { font-size: 1.05em; padding: .2em .9em; }
 .budget-rule__types { margin-top: .6em; }
 .budget-rule__types li { flex-direction: row; justify-content: center; gap: .7em; padding: .45em .5em; }
+/* 루트 맵: Stage 평균 · 각자 점수 한 줄 */
+.scene--map .score-sum--inline { align-items: center; margin: .9em 0 1.6em; }
+.scene--map .score-sum__spread { padding-left: 1.4em; border-left: 2px dotted var(--pink-2); color: var(--pink-d); font-weight: 700; }
+.ov-facts { font-family: var(--title); font-size: 1.15em; letter-spacing: .02em; text-shadow: 0 0 6px rgba(42, 33, 82, .9), 0 2px 8px rgba(42, 33, 82, .8); }
+.scene--overview .ov-board { margin-top: 1vh; }
+/* 개괄: 판 하나 안에 모든 글 */
+.scene--overview .ov-board { margin: 0; padding: 1.6em 2.4em 1.4em; text-align: center; }
+.ov-board > .scene__head { margin: 0 0 1.2em; padding: 0 0 1em; text-align: center; background: none; box-shadow: none; border-bottom: 2px dashed var(--pink-2); }
+.ov-board .scene__title { font-size: 2.4em; -webkit-text-stroke: 0; filter: none; color: var(--pink-d); margin: .15em 0 0; }
+.ov-board .scene__sub { margin: .35em 0 0; font-family: var(--title); font-size: 1.3em; color: var(--ink); text-shadow: none; }
+.ov-board .ov-facts { margin: .3em 0 0; font-family: var(--round); font-size: 1em; color: var(--ink-soft); text-shadow: none; }
+.ov-board .ov-vs { text-align: left; }
+.ov-board .ov-now { display: inline-block; margin: .9em 0 0; padding: .2em 1em; font-size: .95em; color: var(--ink-soft); background: var(--pink-3); }
+.stage[data-enter="scene"][data-type="overview"] .ov-board > * { animation: dgd-rise .55s ease-out both; }
+.stage[data-enter="scene"][data-type="overview"] .ov-board > :nth-child(1) { animation-delay: 1.9s; }
+.stage[data-enter="scene"][data-type="overview"] .ov-board > :nth-child(2) { animation-delay: 2.15s; }
+.stage[data-enter="scene"][data-type="overview"] .ov-board > :nth-child(3) { animation-delay: 2.4s; }
+.stage[data-enter="scene"][data-type="overview"] .ov-board > :nth-child(4) { animation-delay: 2.6s; }
+/* 개괄 v3-2: 어떤 곳 → 무슨 일 → 왜 다퉜나 → 할 일 */
+.ov-steps { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.6em; text-align: left; }
+.ov-step { display: flex; gap: .7em; align-items: flex-start; }
+.ov-step__no { flex: none; display: grid; place-items: center; width: 1.9em; height: 1.9em; font-family: var(--title); font-size: 1.1em; color: #fff; background: var(--pink); border-radius: 50%; }
+.ov-step__label { margin: .1em 0 .3em; font-family: var(--title); font-size: 1.35em; color: var(--pink-d); }
+.ov-step__text { margin: 0; font-size: 1.08em; line-height: 1.65; word-break: keep-all; text-wrap: pretty; }
+.ov-task { margin: 1.3em 0 0; padding: .8em 1.4em; font-family: var(--title); font-size: 1.35em; color: var(--ink); background: var(--pink-3); border-radius: 18px; word-break: keep-all; }
+.ov-task__now { display: inline-block; margin-right: .6em; padding: 0 .7em; font-size: .8em; color: #fff; background: var(--pink); border-radius: 999px; vertical-align: .1em; }
+@media (max-width: 1000px) { .ov-steps { grid-template-columns: 1fr; gap: .9em; } }
+/* 시점 배지: 글씨와 상자 높이 맞춤 (Dongle 대신 본문 글꼴, 가운데 정렬) */
+.ov-task__now { display: inline-flex; align-items: center; gap: .2em; height: 1.7em; padding: 0 .8em; font-family: var(--round); font-weight: 700; font-size: .8em; line-height: 1; vertical-align: .1em; }

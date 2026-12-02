@@ -1263,7 +1263,7 @@
     }));
   }
   /* 엔딩 게이지: 0~만점 막대에 엔딩 경계와 잠긴 엔딩 칸(지금 0~4점, 1.5·2.5). avg 를 주면 그만큼 차오름 */
-  function gauge(avg, open, full) {
+  function gauge(avg, open, full, noValue) {   // noValue: 아래 '반 평균' 글을 빼기(위에 이미 점수가 크게 나올 때)
     full = full || caseMax();
     const cutA = CONFIG.routeCut.A * full, cutC = CONFIG.routeCut.C * full;
     const pct = function (v) { return (v / full * 100).toFixed(1) + '%'; };
@@ -1276,7 +1276,7 @@
         avg != null ? h('span', { class: 'gauge__fill', style: 'width:' + pct(Math.max(0, Math.min(full, avg))) }) : null,
         seg('A', 0, cutA), seg('B', cutA, cutC), seg('C', cutC, full)),
       h('div', { class: 'gauge__ticks' }, [0, cutA, cutC, full].map(function (v) { return h('span', { style: 'left:' + pct(v) }, String(Math.round(v * 100) / 100)); })),
-      avg != null ? h('p', { class: 'gauge__value' }, '반 평균 ', h('strong', null, avg + '점')) : null);
+      avg != null && !noValue ? h('p', { class: 'gauge__value' }, '반 평균 ', h('strong', null, avg + '점')) : null);
   }
   function starsLine(cs, rt) {
     if (!rt.stars) return null;
@@ -1523,14 +1523,19 @@
     /* (v3) LOREBOOK · 세계관: 챕터 맨 앞의 사례 개괄 한 장. 챕터 타이틀 카드도 여기서 뜸 */
     overview: function (c) {
       const cs = CASE[c.sc.caseId], ov = cs.overview || {};
-      return [h('section', { class: 'scene scene--lore scene--overview' },
-        h('header', { class: 'scene__head' },
-          h('p', { class: 'scene__case' }, 'LOREBOOK · 세계관', plain(cs.episode) ? [' · ', T(cs.episode)] : null),
-          h('h2', { class: 'scene__title' }, cs.title),
-          plain(ov.lead) ? h('p', { class: 'scene__sub' }, T(ov.lead)) : null),
-        h('dl', { class: 'overview' }, (ov.rows || []).map(function (r) {
-          return h('div', { class: 'overview__row' }, h('dt', null, T(r[0])), h('dd', null, T(r[1])));
-        }))), titleCard(cs)];
+      // 판 하나에: 제목·한 줄 소개 → 어떤 곳 / 무슨 일 / 왜 다퉜나 → 이번 챕터에서 여러분이 할 일
+      return [h('section', { class: 'scene scene--overview' },
+        h('div', { class: 'ov-board' },
+          h('header', { class: 'scene__head' },
+            h('p', { class: 'scene__case' }, 'LOREBOOK · 세계관', plain(cs.episode) ? [' · ', T(cs.episode)] : null),
+            h('h2', { class: 'scene__title' }, cs.title),
+            plain(ov.lead) ? h('p', { class: 'scene__sub' }, T(ov.lead)) : null),
+          h('ol', { class: 'ov-steps' }, (ov.steps || []).map(function (st, i) {
+            return h('li', { class: 'ov-step' }, h('span', { class: 'ov-step__no' }, String(i + 1)),
+              h('div', null, h('p', { class: 'ov-step__label' }, T(st[0])), h('p', { class: 'ov-step__text' }, T(st[1]))));
+          })),
+          plain(ov.task) ? h('p', { class: 'ov-task' }, T(ov.task)) : null)),
+        titleCard(cs)];
     },
     /* 브리핑: 챕터 제목과 네 사람의 첫 대화 */
     briefing: function (c) {
@@ -1742,19 +1747,18 @@
             h('h2', { class: 'scene__title' }, open ? 'ENDING ' + open + ' UNLOCKED' : 'ROUTE MAP'),
             h('p', { class: 'scene__sub' }, open ? ['두 Stage 점수를 더한 반 평균 ', h('strong', { class: 'score-line' }, sum.avg + '점'), ' / ' + sum.full + '점']
               : !sum ? '투표가 없어 엔딩을 정할 수 없습니다. 다음 엔딩 장면의 "루트 보기"에서 A·B·C를 골라 볼 수 있습니다.' : '여러분은 어느 문을 열었을까요?')));
-        if (open) el.appendChild(gauge(sum.avg, open, sum.full));
+        if (open) el.appendChild(gauge(sum.avg, open, sum.full, true));   // 반 평균은 위 제목 줄에만
         if (open) {
+          // (v3) Stage별 평균과 '각자 점수로 보면'을 한 줄로
+          const sp = personalSpread(cs.id);
           el.appendChild(h('ul', { class: 'score-sum score-sum--inline' }, cs.stages.map(function (st, i) {
             const s = stageSummary(cs.id + '_' + st.id);
             return h('li', null, 'Stage ' + (i + 1) + ' 평균 ' + (s.voters ? Math.round(s.total / s.voters * 100) / 100 : '-') + '점 (' + s.voters + '명)');
-          })));
+          }), CONFIG.showPersonalRoute && sp.n ? h('li', { class: 'score-sum__spread' }, '각자 점수로 보면 A ' + sp.A + '명 · B ' + sp.B + '명 · C ' + sp.C + '명') : null));
         }
         el.appendChild(routeMap(cs, open));
         if (!open) el.appendChild(h('p', { class: 'score-rule' }, T(fillScore(CONTENT.howto.rule, cs.id))));
-        if (open) {
-          const sp = personalSpread(cs.id);
-          if (CONFIG.showPersonalRoute && sp.n) el.appendChild(h('p', { class: 'spread' }, '각자 점수로 보면: 엔딩 A ' + sp.A + '명 · 엔딩 B ' + sp.B + '명 · 엔딩 C ' + sp.C + '명'));
-        } else if (c.step < U && (cs.mapLines || []).length) {
+        if (!open && c.step < U && (cs.mapLines || []).length) {
           el.appendChild(vnBox(cs.mapLines, c.step, cs.id));
         }
         return el;
