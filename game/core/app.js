@@ -185,19 +185,21 @@
        [[용어]]           → 용어 풀이(content.js 의 glossary)가 있는 말. 발표자 화면에서 누르면 발표 화면에도 풀이가 크게 뜸
        [[보이는 말|용어]] → 화면에는 '보이는 말'을 쓰고, 풀이는 glossary 의 '용어' 항목을 씀
      휴대폰에서 누르면 그 휴대폰에만 풀이가 아래에서 올라옴(다른 사람·발표 화면에는 안 뜸) */
-  const TOKEN = /\[\[([^\]|]+)(?:\|([^\]]+))?\]\]|==([^=]+)==/g;
+  const TOKEN = /\[\[([^\]|]+)(?:\|([^\]]+))?\]\]|==([^=]+)==|(🪙)/g;
   function marked(str) {
     str = String(str);
     const out = []; let last = 0, m;
     TOKEN.lastIndex = 0;
     while ((m = TOKEN.exec(str))) {
       if (m.index > last) out.push(document.createTextNode(str.slice(last, m.index)));
-      out.push(m[3] != null ? h('mark', { class: 'hl' }, m[3]) : termNode(m[1], m[2] || m[1]));
+      out.push(m[4] != null ? coinIcon() : m[3] != null ? h('mark', { class: 'hl' }, m[3]) : termNode(m[1], m[2] || m[1]));
       last = TOKEN.lastIndex;
     }
     if (last < str.length || !out.length) out.push(document.createTextNode(str.slice(last)));
     return out;
   }
+  /* (v3) 🪙 이모지는 기기마다 은색으로 보여서 금화 아이콘으로 그림 */
+  function coinIcon() { return h('span', { class: 'coin-ic', 'aria-label': '예산' }); }
   let termsInert = false;   // 휴대폰 선택지 글 안에서는 용어를 눌러도 반응하지 않게(선택지를 누르려다 풀이가 뜨지 않도록)
   /* 발표자가 관리 메뉴에서 끈 용어 (state.termsOff[용어] = true). 끄면 밑줄 없이 그냥 글자로 나옴 */
   function termOff(id) { const st = S.state || {}; return !!(st.termsOff && st.termsOff[id]); }
@@ -1510,7 +1512,7 @@
       if (c.step === 1) {
         return h('section', { class: 'scene scene--patch' },
           h('header', { class: 'scene__head' }, h('p', { class: 'scene__case' }, 'PATCH NOTES'), h('h2', { class: 'scene__title' }, T((cr.patch || {}).title || 'Q&A'))),
-          h('p', { class: 'patch__text' }, T((cr.patch || {}).text)));
+          plain((cr.patch || {}).text) ? h('p', { class: 'patch__text' }, T((cr.patch || {}).text)) : null);
       }
       return h('section', { class: 'scene scene--credits' + (plain(CONTENT.coverPlain) ? ' has-cover' : ''), style: plain(CONTENT.coverPlain) ? '--cover-plain:url("' + plain(CONTENT.coverPlain) + '")' : null },
         h('h2', { class: 'scene__title credits__title' }, 'ENDING CREDITS'),
@@ -1942,7 +1944,7 @@
     el.appendChild(h('p', { class: 'tutorial__rule' }, T(tt.rule)));
     el.appendChild(gauge(null, null));
     el.appendChild(h('p', { class: 'score-rule' }, T(fillScore(CONTENT.howto.rule))));
-    if (BUDGET && plain(tt.budgetRule)) el.appendChild(h('p', { class: 'budget-rule' }, h('span', { class: 'budget-rule__icons emo' }, '⏳🪙'), ' ', T(fillBudget(tt.budgetRule))));
+    if (BUDGET) el.appendChild(budgetRuleBox(tt));
     return el;
   }
   function titleCard(cs) {
@@ -1950,6 +1952,25 @@
       plain(cs.episode) ? h('p', { class: 'title-card__ep' }, T(cs.episode)) : null,
       h('p', { class: 'title-card__title' }, cs.title),
       plain(cs.when) ? h('p', { class: 'title-card__ep' }, T(cs.when)) : null);
+  }
+  /* (v3) 공략 룰의 자원 규칙: 위에 주어지는 양, 아래에 선택지 유형별로 드는 양 */
+  function budgetRuleBox(tt) {
+    const icons = function (r, n) { const a = []; for (let i = 0; i < n; i++) a.push(h('span', { class: 'emo' }, resIcon(r))); return a; };
+    const first = STAGE_KEYS[0], types = tt.budgetTypes || [];
+    const byScore = {};
+    STAGE[first].st.choices.forEach(function (ch, i) { if (!(ch.score in byScore)) byScore[ch.score] = costOf(first, i); });
+    return h('div', { class: 'budget-rule' },
+      h('div', { class: 'budget-rule__give' },
+        RES.map(function (r) {
+          return h('span', { class: 'budget-rule__res', 'data-res': r[0] }, h('span', { class: 'budget-rule__icons' }, icons(r, BUDGET[r[0]])),
+            h('b', null, r[2] + ' ' + BUDGET[r[0]]));
+        }),
+        plain(tt.budgetRule) ? h('p', { class: 'budget-rule__note' }, T(tt.budgetRule)) : null),
+      h('ul', { class: 'budget-rule__types' }, Object.keys(byScore).sort().map(function (sc) {
+        const c = byScore[sc];
+        return h('li', null, h('strong', null, types[sc] || (sc + '점 선택지')),
+          RES.map(function (r) { return h('span', { class: 'budget-rule__cost' }, icons(r, c[r[0]])); }));
+      })));
   }
   /* 엔딩 장면 공통 틀: 반 루트(또는 발표자가 고른 미리보기 루트)의 내용을 보여 줌 */
   function endingScene(c, label, body) {
@@ -2208,7 +2229,7 @@
         for (let n = 0; n < total; n++) {
           // 앞쪽부터: 남을 것 → 이번에 쓸 것 → 이미 쓴 것
           const cls = n < have - use ? 'is-have' : n < have ? 'is-use' : 'is-spent';
-          icons.push(h('span', { class: 'budget__i ' + cls }, r[1]));
+          icons.push(h('span', { class: 'budget__i ' + cls }, resIcon(r)));
         }
         return h('span', { class: 'budget__row', 'data-res': r[0] },
           h('span', { class: 'budget__label' }, r[2]), h('span', { class: 'budget__icons emo' }, icons),
@@ -2216,13 +2237,14 @@
       }),
       after ? h('span', { class: 'budget__note' }, '이번 챕터에 남은 자원') : null);
   }
+  function resIcon(r) { return r[0] === 'coin' ? coinIcon() : r[1]; }
   function costTag(cost, short) {
     return h('span', { class: 'choice__cost' },
       RES.map(function (r) {
         if (!cost[r[0]]) return null;
         const lack = short.some(function (x) { return x[0] === r[0]; });
         return h('span', { class: 'cost' + (lack ? ' is-lack' : ''), 'data-res': r[0], title: r[2] + ' ' + cost[r[0]] },
-          h('span', { class: 'emo' }, r[1].repeat(cost[r[0]])));
+          h('span', { class: 'emo' }, Array.apply(null, Array(cost[r[0]])).map(function () { return resIcon(r); })));
       }),
       short.length ? h('span', { class: 'cost__lack' }, short.map(function (x) { return x[2]; }).join('·') + ' 부족') : null);
   }
@@ -2917,9 +2939,14 @@
       const most = Math.max.apply(null, keys.map(function (k) { return ORDER[k].length; }));
       const sims = [];
       for (let p = 0; p < most; p++) {                            // 반 전체가 화면 번호 하나만 고르면
-        let sum = 0;
-        keys.forEach(function (k) { const o = ORDER[k]; sum += STAGE[k].st.choices[o[Math.min(p, o.length - 1)]].score | 0; });
-        sims.push('모두 ' + NUM[p] + ' → ' + r2(sum) + '점, 엔딩 ' + routeOf(sum, full));
+        let sum = 0; const spent = { time: 0, coin: 0 };
+        keys.forEach(function (k) {
+          const o = ORDER[k], i = o[Math.min(p, o.length - 1)];
+          sum += STAGE[k].st.choices[i].score | 0;
+          const c = costOf(k, i); spent.time += c.time; spent.coin += c.coin;
+        });
+        const over = BUDGET ? RES.filter(function (r) { return spent[r[0]] > BUDGET[r[0]]; }).map(function (r) { return r[2]; }) : [];
+        sims.push('모두 ' + NUM[p] + ' → ' + r2(sum) + '점, 엔딩 ' + routeOf(sum, full) + (over.length ? ' (' + over.join('·') + ' 부족으로 실제로는 불가)' : ''));
       }
       let even = 0;                                               // 선택지마다 같은 수가 고르면
       keys.forEach(function (k) { const l = STAGE[k].st.choices; even += l.reduce(function (a, c) { return a + (c.score | 0); }, 0) / l.length; });
@@ -2934,6 +2961,26 @@
           });
         });
         sims.push('자원 ⏳' + BUDGET.time + '·🪙' + BUDGET.coin + '로 막히는 조합: ' + (blocked.join(' / ') || '없음'));
+      }
+      // 개인 엔딩(휴대폰): 한 사람이 실제로 받을 수 있는 점수마다 어느 엔딩인지 (자원으로 막히는 조합은 뺌)
+      if (keys.length === 2) {
+        const got = {};
+        STAGE[keys[0]].st.choices.forEach(function (a, i) {
+          STAGE[keys[1]].st.choices.forEach(function (b, j) {
+            if (BUDGET) {
+              const x = costOf(keys[0], i), y = costOf(keys[1], j);
+              if (RES.some(function (r) { return x[r[0]] + y[r[0]] > BUDGET[r[0]]; })) return;
+            }
+            got[(a.score | 0) + (b.score | 0)] = true;
+          });
+        });
+        const pts = Object.keys(got).map(Number).sort(function (p, q) { return p - q; });
+        const missing = [];
+        for (let v = 0; v <= full; v++) if (!got[v]) missing.push(v + '점');
+        const byRoute = { A: [], B: [], C: [] };
+        pts.forEach(function (v) { byRoute[personalRoute(v, cs.id)].push(v + '점'); });
+        sims.push('개인 엔딩(휴대폰): ' + ['A', 'B', 'C'].map(function (r) { return r + ' ' + (byRoute[r].join('·') || '없음'); }).join(' / ') +
+          (missing.length ? ' (나올 수 없는 점수: ' + missing.join('·') + ')' : ''));
       }
       return h('section', { class: 'check__case' },
         h('h2', null, cs.title),
