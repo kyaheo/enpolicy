@@ -4,10 +4,10 @@
 
 ## 주소
 
-- 발표자 화면 (노트북, → ← 로 넘김): https://sungjaeoh.github.io/envpolicy-presentation/?view=host
-- 참가자 화면 (휴대폰, QR로 들어옴): https://sungjaeoh.github.io/envpolicy-presentation/
-- 발표 화면 (프로젝터, 따라가기만 함): https://sungjaeoh.github.io/envpolicy-presentation/?view=screen
-- 대본 점검 (선택지별 점수·호감도 표): https://sungjaeoh.github.io/envpolicy-presentation/?view=check
+- 발표자 화면 (노트북, → ← 로 넘김): https://enpolicy-game.vercel.app/?view=host
+- 참가자 화면 (휴대폰, QR로 들어옴): https://enpolicy-game.vercel.app
+- 발표 화면 (프로젝터, 따라가기만 함): https://enpolicy-game.vercel.app/?view=screen
+- 대본 점검 (선택지별 점수·호감도 표): https://enpolicy-game.vercel.app/?view=check
 
 이전 형식(1차·2차 투표)은 주소 뒤에 `classic/`을 붙이면 열립니다.
 
