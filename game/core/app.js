@@ -1008,37 +1008,10 @@
   }
   /* 인물 그림 자리. 지금은 이모지가 들어가 있고, 그림이 생기면 style.css 에서
      [data-char="haesol"][data-mood] 같은 고리로 배경 그림을 넣으면 됨 (mood = 대사에 붙은 표정 글) */
-  /* (v4) 표정: 지문 글 → smile·firm·sad·surprise (content.js 의 expressions). 없으면 null(기본 그림) */
-  function exprOf(ln) {
-    if (!ln) return null;
-    if (ln.expr) return ln.expr;
-    const mood = plain(ln.mood), ex = CONTENT.expressions || {};
-    if (mood) {
-      const hit = Object.keys(ex).filter(function (k) { return (ex[k] || []).some(function (w) { return mood.indexOf(w) >= 0; }); })[0];
-      if (hit) return hit;
-    }
-    if (ln.chips) {                                               // 결과 반응 대사: 지문이 없으면 그 사람의 호감도 변화로
-      const mine = ln.chips.filter(function (c) { return c.id === ln.who; })[0];
-      if (mine) return mine.v > 0 ? 'smile' : mine.v <= -2 ? 'firm' : mine.v < 0 ? 'sad' : null;
-    }
-    return null;
-  }
-  function exprSrc(img, expr) { return expr ? img.replace(/(\.[a-z]+)$/i, '_' + expr + '$1') : img; }
-  function portrait(ch, cls, mood, expr) {
+  function portrait(ch, cls, mood) {
     const img = plain(ch.image);                                 // content.js 의 인물에 image: 'img/파일.png' 를 적으면 이모지 대신 그 그림
-    return h('span', { class: 'portrait ' + (cls || '') + (img ? ' has-image' : ''), 'data-char': ch.id, 'data-mood': mood || null, 'data-expr': expr || null, 'aria-hidden': 'true' },
-      img ? h('img', { src: exprSrc(img, expr), alt: '',
-        onerror: expr ? function () { this.onerror = null; this.src = img; } : null }) : ch.emoji);   // 표정 그림이 없으면 기본 그림
-  }
-  /* 표정 그림 미리 받아 두기(바뀔 때 깜빡이지 않게). 발표 화면·발표자 화면에서만 */
-  function preloadExpressions() {
-    if (VIEW === 'play') return;
-    const imgs = {};
-    CONTENT.characters.forEach(function (ch) { if (plain(ch.image)) imgs[plain(ch.image)] = 1; });
-    CONTENT.cases.forEach(function (cs) { if (plain(cs.fieldImage)) imgs[plain(cs.fieldImage)] = 1; });
-    Object.keys(imgs).forEach(function (src) {
-      Object.keys(CONTENT.expressions || {}).forEach(function (e) { const im = new Image(); im.src = exprSrc(src, e); });
-    });
+    return h('span', { class: 'portrait ' + (cls || '') + (img ? ' has-image' : ''), 'data-char': ch.id, 'data-mood': mood || null, 'aria-hidden': 'true' },
+      img ? h('img', { src: img, alt: '' }) : ch.emoji);
   }
   /* 대사가 나올 때 네 인물을 세워 두고, 지금 말하는 인물만 크게. 시스템 알림 줄에서는 아무도 커지지 않음 */
   function speakerRow(lines, step, caseId, key) {
@@ -1046,7 +1019,7 @@
     return h('ul', { class: 'speakers', 'data-speaker': CHAR[ln.who] ? ln.who : '' }, CONTENT.characters.map(function (ch) {
       const on = ln.who === ch.id, w = who(ch.id, caseId, key);
       return h('li', { class: 'speakers__char' + (on ? ' is-speaking' : ''), 'data-char': ch.id },
-        portrait(w, 'speakers__portrait', on ? plain(ln.mood) || null : null, on ? exprOf(ln) : null),
+        portrait(w, 'speakers__portrait', on ? plain(ln.mood) || null : null),
         h('span', { class: 'speakers__name' }, whoName(w)),
         on && plain(ln.mood) ? h('span', { class: 'speakers__mood' }, T(ln.mood)) : null);
     }));
@@ -2947,7 +2920,6 @@
     document.body.className = 'view-' + VIEW + (DEMO ? ' is-demo' : '');
     if (pushUrl) { try { history.replaceState(null, '', viewUrl(view)); } catch (e) { /* 미리보기 창에서는 주소를 못 바꿈 */ } }
     buildChrome();
-    preloadExpressions();
     if (S.sync) subscribe();
     requestRender();
   }
